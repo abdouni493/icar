@@ -240,9 +240,16 @@ export const buildFactureHTML = (
   const L = FACTURE_LABELS[isAr ? 'ar' : 'fr'];
   const money = (v: number) => `${v.toLocaleString('fr-FR')} ${L.currency}`;
   const paymentLabel = paymentMode ? (isAr ? (PAYMENT_MODE_AR[paymentMode] || paymentMode) : paymentMode) : '';
-  const subtotal = reservation.totalPrice || 0;
-  const tvaAmount = reservation.tvaApplied ? subtotal * 0.19 : 0;
-  const total = subtotal + tvaAmount;
+  // `totalPrice` enregistré = montant TTC (il inclut déjà la TVA appliquée à la
+  // création). On ne doit donc PAS ré-appliquer la TVA par-dessus : on la déduit
+  // du total pour retrouver le montant HT.
+  const total = reservation.totalPrice || 0;
+  const tvaAmount = reservation.tvaApplied ? Math.round(Number(reservation.tvaAmount) || 0) : 0;
+  const subtotal = Math.max(0, total - tvaAmount); // Montant HT
+  // Taux réel reconstruit à partir des montants (aucune colonne « taux » stockée).
+  const tvaRate = reservation.tvaApplied && subtotal > 0
+    ? Math.round((tvaAmount / subtotal) * 100)
+    : 0;
   const departDate = reservation?.step1?.departureDate || '';
   const returnDate = reservation?.step1?.returnDate || '';
   // Échéance : par défaut la date de début de la location.
@@ -535,7 +542,7 @@ export const buildFactureHTML = (
         <div class="fx-totals">
           <table>
             <tr><td>${L.totalHT}</td><td>${money(subtotal)}</td></tr>
-            <tr><td>${L.tva}</td><td>${money(tvaAmount)}</td></tr>
+            <tr><td>${isAr ? `الرسم على القيمة المضافة (${tvaRate}%)` : `TVA (${tvaRate}%)`}</td><td>${money(tvaAmount)}</td></tr>
             <tr class="grand"><td>${L.total}</td><td>${money(total)}</td></tr>
           </table>
         </div>
