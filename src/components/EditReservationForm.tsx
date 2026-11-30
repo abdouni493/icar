@@ -180,8 +180,10 @@ export const EditReservationForm: React.FC<EditReservationFormProps> = ({ lang, 
       const pricePerDay = getDailyRate(reservation.car, reservation.totalDays || 0);
       const servicesTotal = (reservation.additionalServices || []).reduce((sum, s) => sum + (s.price || 0), 0);
       const additionalFees = reservation.additionalFees || 0;
-      const tvaAmount = reservation.tvaApplied ? (reservation.totalPrice ? Math.ceil(reservation.totalPrice * 0.19) : 0) : 0;
-      
+      // Le montant de TVA réel est enregistré (il est déjà inclus dans totalPrice/TTC) :
+      // on le réutilise au lieu de ré-appliquer un taux fixe sur le TTC.
+      const tvaAmount = reservation.tvaApplied ? (Number(reservation.tvaAmount) || 0) : 0;
+
       const expectedPrice = (pricePerDay * reservation.totalDays) + servicesTotal + additionalFees + tvaAmount;
       return expectedPrice;
     };

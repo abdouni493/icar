@@ -437,6 +437,10 @@ export const CreateReservationForm: React.FC<CreateReservationFormProps> = ({ la
             priceMonth: getMonthRate(formData.step2?.selectedCar),
             totalDays: totalDays,
             totalPrice: totalPrice,
+            // TVA : on persiste l'état et le montant pour que la facture les
+            // restitue correctement (le totalPrice ci-dessus est déjà TTC).
+            tvaApplied: (formData.step6 as any)?.tvaApplied || false,
+            tvaAmount: (formData.step6 as any)?.tvaApplied ? Math.round((formData.step6 as any)?.tvaAmount || 0) : 0,
             deposit: formData.step2?.selectedCar?.deposit || 0,
             advancePayment: advancePayment,
             remainingPayment: remainingPayment,
@@ -3083,8 +3087,10 @@ export const Step6FinalPricing: React.FC<{
     ? Math.round((formData.protectionAssurance.pricePerDay || 0) * days)
     : 0;
   const subtotal = calculatedBasePrice + servicesTotal + protectionAssuranceCost;
-  const tvaAmount = tvaEnabled ? (subtotal * tvaRate) / 100 : 0;
-  const computedPrice = Math.max(0, Math.round(subtotal + tvaAmount));
+  // TVA calculée sur le montant HT (base + services + assurance protection) et
+  // arrondie, afin que Total TTC = HT + TVA reste cohérent (sans décimales).
+  const tvaAmount = tvaEnabled ? Math.round((subtotal * tvaRate) / 100) : 0;
+  const computedPrice = Math.max(0, Math.round(subtotal) + tvaAmount);
   const deposit = editedDeposit !== '' ? Number(editedDeposit) : (selectedCar?.deposit || 0);
   const totalPrice = isManualTotal && manualTotal !== '' ? Math.max(0, Math.round(Number(manualTotal))) : computedPrice;
   
@@ -3688,10 +3694,25 @@ export const Step6FinalPricing: React.FC<{
                 <span className="font-bold text-indigo-900">{servicesTotal.toLocaleString()} DA</span>
               </div>
             )}
-            
+
+            {protectionAssuranceCost > 0 && (
+              <div className="flex justify-between text-sm">
+                <span className="text-indigo-700">{lang === 'fr' ? 'Assurance protection:' : 'تأمين الحماية:'}</span>
+                <span className="font-bold text-indigo-900">{protectionAssuranceCost.toLocaleString()} DA</span>
+              </div>
+            )}
+
+            {/* Montant HT (hors TVA) lorsqu'une TVA est appliquée */}
             {tvaEnabled && tvaAmount > 0 && (
               <div className="flex justify-between text-sm">
-                <span className="text-indigo-700">{lang === 'fr' ? 'TVA (' + tvaRate + '%):' : 'TVA (' + tvaRate + '%):'}</span>
+                <span className="text-indigo-700">{lang === 'fr' ? 'Montant HT:' : 'المبلغ خارج الرسم:'}</span>
+                <span className="font-bold text-indigo-900">{Math.round(subtotal).toLocaleString()} DA</span>
+              </div>
+            )}
+
+            {tvaEnabled && tvaAmount > 0 && (
+              <div className="flex justify-between text-sm">
+                <span className="text-indigo-700">{'TVA (' + tvaRate + '%):'}</span>
                 <span className="font-bold text-indigo-900">{tvaAmount.toLocaleString()} DA</span>
               </div>
             )}

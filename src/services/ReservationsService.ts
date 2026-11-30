@@ -176,6 +176,9 @@ export class ReservationsService {
     priceMonth?: number;
     totalDays: number;
     totalPrice: number;
+    // TVA appliquée à la création (totalPrice est TTC, tvaAmount est le montant de TVA inclus)
+    tvaApplied?: boolean;
+    tvaAmount?: number;
     deposit: number;
     discountAmount?: number;
     discountType?: 'percentage' | 'fixed';
@@ -227,6 +230,9 @@ export class ReservationsService {
       price_month: data.priceMonth,
       total_days: data.totalDays,
       total_price: data.totalPrice,
+      // TVA (colonnes tolérées si absentes du schéma)
+      tva_applied: data.tvaApplied || false,
+      tva_amount: data.tvaApplied ? Math.round(data.tvaAmount || 0) : 0,
       deposit: data.deposit,
       discount_amount: data.discountAmount || 0,
       discount_type: data.discountType,
@@ -468,6 +474,7 @@ export class ReservationsService {
       advancePayment: res.advance_payment || 0,
       remainingPayment: res.remaining_payment,
       tvaApplied: res.tva_applied || false,
+      tvaAmount: Number(res.tva_amount) || 0,
       additionalFees: res.additional_fees || 0,
       status: res.status,
       notes: res.notes,
@@ -687,6 +694,7 @@ export class ReservationsService {
       missingFuel: data.missing_fuel,
       additionalFees: data.additional_fees || 0,
       tvaApplied: data.tva_applied || false,
+      tvaAmount: Number(data.tva_amount) || 0,
       deposit: data.deposit,
       totalDays: data.total_days,
       totalPrice: data.total_price,
