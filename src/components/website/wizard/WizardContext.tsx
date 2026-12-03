@@ -8,6 +8,7 @@ import { useWebsiteCurrency } from '../CurrencyContext';
 import { CurrencyCode, convertFromDzd, formatCurrency, isCurrencyEnabled, getCarRate } from '../../../utils/currency';
 import { trackMetaPixel } from '../../../utils/metaPixel';
 import { trackTikTokPixel } from '../../../utils/tiktokPixel';
+import { MIN_RESERVATION_DAYS, meetsMinReservationDays } from '../../../utils/reservationRules';
 
 // ═══ Modèle d'état du wizard de réservation (source unique de vérité) ═══
 // Tout l'état vit ici : naviguer entre les étapes ne perd jamais les saisies.
@@ -84,6 +85,10 @@ interface WizardContextValue {
   setReturnTime: (t: string) => void;
   blockedRanges: { from: string; to: string }[];
   loadingBlocked: boolean;
+  /** Durée minimale de location exigée par le site (en jours). */
+  minDays: number;
+  /** La période choisie atteint-elle cette durée minimale ? */
+  meetsMinDays: boolean;
 
   // Recherche de disponibilité lancée depuis le landing
   search: WizardSearchCriteria | null;
@@ -346,7 +351,10 @@ export const ReservationWizardProvider: React.FC<ProviderProps> = ({
   const isStepValid = (n: number): boolean => {
     switch (n) {
       case 1:
-        return !!car && !!range.from && !!range.to && !!departureTime && !!returnTime;
+        // Durée minimale exigée (MIN_RESERVATION_DAYS) : bloque la suite du
+        // wizard tant que la période choisie est trop courte.
+        return !!car && !!range.from && !!range.to && !!departureTime && !!returnTime
+          && meetsMinReservationDays(days);
       case 2:
         return !!departureAgency && (!differentReturnAgency || !!returnAgency);
       case 3:
@@ -437,6 +445,15 @@ export const ReservationWizardProvider: React.FC<ProviderProps> = ({
   // transaction serveur. Garde anti double-clic ; les saisies survivent à une erreur.
   const submit = async () => {
     if (!car || isSubmitting || submitted) return;
+    // Garde-fou final : jamais de réservation en dessous de la durée minimale.
+    if (!meetsMinReservationDays(days)) {
+      setSubmitError(
+        lang === 'fr'
+          ? `La durée minimale de location est de ${MIN_RESERVATION_DAYS} jours.`
+          : `المدة الدنيا للإيجار هي ${MIN_RESERVATION_DAYS} أيام.`
+      );
+      return;
+    }
     setIsSubmitting(true);
     setSubmitError(null);
     try {
@@ -559,6 +576,7 @@ export const ReservationWizardProvider: React.FC<ProviderProps> = ({
     car, selectCar, range, setRange,
     departureTime, setDepartureTime, returnTime, setReturnTime,
     blockedRanges, loadingBlocked,
+    minDays: MIN_RESERVATION_DAYS, meetsMinDays: meetsMinReservationDays(days),
     search, availableCars, loadingAvailability,
     departureAgency, setDepartureAgency, differentReturnAgency, setDifferentReturnAgency, returnAgency, setReturnAgency,
     personal, setPersonal,

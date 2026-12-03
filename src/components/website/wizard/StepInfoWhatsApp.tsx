@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { ChevronLeft, MessageCircle } from 'lucide-react';
+import { ChevronLeft, MessageCircle, AlertTriangle } from 'lucide-react';
 import { useWizard } from './WizardContext';
 import {
   SectionCard, SectionTitle, FieldLabel, inputClass, inputStyle,
@@ -8,6 +8,7 @@ import {
 } from './wizardUi';
 import { trackMetaPixel } from '../../../utils/metaPixel';
 import { trackTikTokPixel } from '../../../utils/tiktokPixel';
+import { minDaysMessage } from '../../../utils/reservationRules';
 
 /**
  * Étape 4 (dernière) — Informations du client + envoi WhatsApp.
@@ -23,7 +24,7 @@ export const StepInfoWhatsApp: React.FC = () => {
     lang, contactInfo, websiteSettings, car, range, departureTime, returnTime,
     agencies, departureAgency, differentReturnAgency, returnAgency,
     selectedAssurance, days, total, fx, fxValue, currency,
-    personal, setPersonal, prev,
+    personal, setPersonal, prev, minDays, meetsMinDays,
   } = useWizard();
 
   const L = lang === 'fr';
@@ -60,6 +61,9 @@ export const StepInfoWhatsApp: React.FC = () => {
     lines.push(L ? `Départ : ${fmtDate(range.from)} à ${departureTime} — ${depAg}` : `الانطلاق : ${fmtDate(range.from)} على ${departureTime} — ${depAg}`);
     lines.push(L ? `Retour : ${fmtDate(range.to)} à ${returnTime} — ${retAg}` : `العودة : ${fmtDate(range.to)} على ${returnTime} — ${retAg}`);
     lines.push(L ? `Durée : ${days} jour(s)` : `المدة : ${days} يوم`);
+    lines.push(L
+      ? `Durée minimale exigée : ${minDays} jours — ✅ respectée (${days} j)`
+      : `المدة الدنيا المطلوبة : ${minDays} أيام — ✅ مُحققة (${days} يوم)`);
     lines.push('');
 
     if (selectedAssurance) {
@@ -84,7 +88,8 @@ export const StepInfoWhatsApp: React.FC = () => {
 
   // Ouvre WhatsApp avec le message pré-rempli. Ne crée AUCUNE réservation.
   const handleWhatsApp = () => {
-    if (!waNumber) return;
+    // Durée minimale exigée : aucune demande n'est envoyée en dessous.
+    if (!waNumber || !meetsMinDays) return;
     // Suivi Meta Ads : demande de réservation via WhatsApp = prospect (Lead).
     trackMetaPixel('Lead', {
       content_type: 'vehicle',
@@ -187,7 +192,17 @@ export const StepInfoWhatsApp: React.FC = () => {
           </div>
         </div>
 
-        {waNumber ? (
+        {!meetsMinDays ? (
+          <div
+            className="flex items-start gap-3 px-4 py-3 rounded-xl"
+            style={{ background: 'rgba(220, 38, 38, 0.08)', border: '1px solid rgba(220, 38, 38, 0.3)' }}
+          >
+            <AlertTriangle size={18} className="flex-shrink-0 mt-0.5" style={{ color: '#F87171' }} />
+            <span className="text-sm font-bold" style={{ color: '#FCA5A5' }}>
+              {minDaysMessage(L ? 'fr' : 'ar')}
+            </span>
+          </div>
+        ) : waNumber ? (
           <motion.button
             onClick={handleWhatsApp}
             whileHover={{ scale: 1.02 }}

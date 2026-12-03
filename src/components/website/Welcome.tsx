@@ -7,6 +7,7 @@ import { OffersListing } from './OffersListing';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { WizardSearchCriteria } from './wizard/WizardContext';
 import { toYmd } from './wizard/wizardUi';
+import { MIN_RESERVATION_DAYS, daysBetweenYmd, meetsMinReservationDays, minReturnYmd } from '../../utils/reservationRules';
 
 // ─── Colour tokens for this page ───────────────────────────────────────────
 const C = {
@@ -77,7 +78,11 @@ function BookingSearchPanel({ lang, agencies, onSearch, hasBg }: {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
 
-  const isValid = !!departureAgencyId && !!from && !!to && from <= to && from >= today;
+  // Durée minimale de location exigée par l'agence (MIN_RESERVATION_DAYS jours).
+  const selectedDays = daysBetweenYmd(from, to);
+  const tooShort = !!from && !!to && !meetsMinReservationDays(selectedDays);
+  const isValid = !!departureAgencyId && !!from && !!to && from <= to && from >= today
+    && meetsMinReservationDays(selectedDays);
 
   const selectClass = "w-full px-4 py-3 rounded-xl text-sm font-medium outline-none transition-all duration-200 cursor-pointer wiz-field";
   const inputClass = "w-full px-4 py-3 rounded-xl text-sm font-medium outline-none transition-all duration-200 wiz-field";
@@ -110,7 +115,12 @@ function BookingSearchPanel({ lang, agencies, onSearch, hasBg }: {
       icon: <CalendarDays size={13} className="text-red-500" />,
       el: (
         <input type="date" value={from} min={today}
-          onChange={e => { setFrom(e.target.value); if (to && e.target.value > to) setTo(''); }}
+          onChange={e => {
+            const nextFrom = e.target.value;
+            setFrom(nextFrom);
+            // Une date de retour devenue trop proche est effacée.
+            if (to && !meetsMinReservationDays(daysBetweenYmd(nextFrom, to))) setTo('');
+          }}
           className={inputClass} />
       ),
     },
@@ -118,7 +128,7 @@ function BookingSearchPanel({ lang, agencies, onSearch, hasBg }: {
       label: { fr: 'Date de retour', ar: 'تاريخ الإرجاع' }[lang],
       icon: <CalendarDays size={13} className="text-red-500" />,
       el: (
-        <input type="date" value={to} min={from || today}
+        <input type="date" value={to} min={minReturnYmd(from) || minReturnYmd(today)}
           onChange={e => setTo(e.target.value)}
           className={inputClass} />
       ),
@@ -177,9 +187,18 @@ function BookingSearchPanel({ lang, agencies, onSearch, hasBg }: {
         </motion.button>
       </div>
 
+      {tooShort && (
+        <p className="text-[11px] mt-4 font-bold" style={{ color: '#FCA5A5' }}>
+          {lang === 'fr'
+            ? `⚠️ Durée minimale de location : ${MIN_RESERVATION_DAYS} jours (période choisie : ${selectedDays} j).`
+            : `⚠️ المدة الدنيا للإيجار : ${MIN_RESERVATION_DAYS} أيام (الفترة المختارة : ${selectedDays} يوم).`}
+        </p>
+      )}
+
       <p className="text-slate-400 text-[11px] mt-4 font-medium">
-        {{ fr: 'Nous afficherons uniquement les voitures disponibles sur la période choisie.',
-           ar: 'سنعرض فقط السيارات المتاحة في الفترة المختارة.' }[lang]}
+        {lang === 'fr'
+          ? `Nous afficherons uniquement les voitures disponibles sur la période choisie. Location à partir de ${MIN_RESERVATION_DAYS} jours.`
+          : `سنعرض فقط السيارات المتاحة في الفترة المختارة. الإيجار من ${MIN_RESERVATION_DAYS} أيام.`}
       </p>
     </motion.div>
   );

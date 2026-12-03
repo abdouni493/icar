@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { getWeekRate, getMonthRate } from '../../../utils/pricing';
 import { motion } from 'motion/react';
-import { ChevronLeft, ChevronRight, Search, CalendarCheck, Loader2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Search, CalendarCheck, Loader2, AlertTriangle } from 'lucide-react';
 import { Car } from '../../../types';
 import { useWizard } from './WizardContext';
 import { CarBookingCalendar } from './CarBookingCalendar';
+import { minDaysMessage } from '../../../utils/reservationRules';
 import { SectionCard, SectionTitle, FieldLabel, inputClass, inputStyle, focusInput, blurInput, C, fromYmd } from './wizardUi';
 
 /**
@@ -20,6 +21,7 @@ export const StepCarDates: React.FC = () => {
     departureTime, setDepartureTime, returnTime, setReturnTime,
     blockedRanges, loadingBlocked, days, promo, total,
     search, availableCars, loadingAvailability, agencies,
+    minDays, meetsMinDays,
   } = useWizard();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -211,6 +213,11 @@ export const StepCarDates: React.FC = () => {
       {/* Calendrier */}
       <SectionCard>
         <SectionTitle>📅 {{ fr: 'Dates de location', ar: 'تواريخ الإيجار' }[lang]}</SectionTitle>
+        <p className="text-vel-muted text-sm -mt-2">
+          {lang === 'fr'
+            ? `Durée minimale de location : ${minDays} jours.`
+            : `المدة الدنيا للإيجار : ${minDays} أيام.`}
+        </p>
         <CarBookingCalendar
           lang={lang}
           range={range}
@@ -239,6 +246,21 @@ export const StepCarDates: React.FC = () => {
               onFocus={focusInput} onBlur={blurInput} />
           </div>
         </div>
+
+        {/* Durée trop courte : la suite du wizard reste bloquée */}
+        {days > 0 && !meetsMinDays && (
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="flex items-start gap-3 px-4 py-3 rounded-xl"
+            style={{ background: 'rgba(220, 38, 38, 0.08)', border: '1px solid rgba(220, 38, 38, 0.3)' }}
+          >
+            <AlertTriangle size={18} className="flex-shrink-0 mt-0.5" style={{ color: '#F87171' }} />
+            <span className="text-sm font-bold" style={{ color: '#FCA5A5' }}>
+              {minDaysMessage(lang === 'fr' ? 'fr' : 'ar')}
+            </span>
+          </motion.div>
+        )}
 
         {/* Aperçu durée + prix */}
         {days > 0 && (
