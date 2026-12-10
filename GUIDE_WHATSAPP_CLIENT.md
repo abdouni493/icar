@@ -19,17 +19,26 @@ documents aux clients par WhatsApp. Comptez environ 30 à 60 minutes la premièr
 
 ---
 
-## Étape 1 — Créer le compte Meta Business
+## Étape 1 — Créer le portefeuille business (Business portfolio)
+
+> Meta appelle désormais le « compte Business » un **portefeuille business**
+> (en anglais : **Business portfolio**). C'est la même chose.
 
 1. Ouvrez **https://business.facebook.com** et connectez-vous avec votre compte Facebook.
-2. Cliquez sur **Créer un compte** et indiquez le nom de l'agence, votre nom et l'e-mail professionnel.
-3. Confirmez l'e-mail reçu.
+2. Cliquez sur **Create a business portfolio** (« Créer un portefeuille business »).
+3. Remplissez :
+   - **Business portfolio name** : le nom de l'agence (tel qu'il apparaîtra aux clients).
+   - **First name / Last name** : votre prénom et nom.
+   - **Business email** : l'e-mail professionnel de l'agence.
+4. Cliquez sur **Create** (ou **Submit**).
+5. Ouvrez l'e-mail reçu de Meta et cliquez sur **Confirm now** pour valider l'adresse.
+6. (Facultatif) Dans **Paramètres → Infos sur l'entreprise**, complétez l'adresse, le site web et le téléphone de l'agence.
 
 ## Étape 2 — Créer l'application WhatsApp
 
 1. Ouvrez **https://developers.facebook.com** → bouton **Mes apps** (en haut à droite) → **Créer une app**.
 2. Cas d'utilisation : choisissez **Autre**, puis type d'app **Entreprise (Business)** → **Suivant**.
-3. Donnez un nom à l'app (ex. « Agence Location WhatsApp »), sélectionnez le compte Meta Business créé à l'étape 1 → **Créer l'app**.
+3. Donnez un nom à l'app (ex. « Agence Location WhatsApp »), sélectionnez le portefeuille business (Business portfolio) créé à l'étape 1 → **Créer l'app**.
 4. Sur la page de l'app, trouvez le produit **WhatsApp** et cliquez sur **Configurer**.
 
 ## Étape 3 — Ajouter le numéro de l'agence
