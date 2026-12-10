@@ -54,7 +54,7 @@ export const ConfigPage: React.FC<ConfigPageProps> = ({ lang, user }) => {
     confirmPassword: '',
   });
 
-  // Serveur WhatsApp gratuit (Render) : état + QR code, via /api/whatsapp-server
+  // Serveur WhatsApp (Render) : état + QR code, via /api/whatsapp-server
   const [waServer, setWaServer] = useState<{ configured?: boolean; connected?: boolean; number?: string | null; qr?: string | null; error?: string } | null>(null);
   const [waServerLoading, setWaServerLoading] = useState(false);
   const loadWaServer = async (action: 'status' | 'logout' = 'status') => {
@@ -1080,15 +1080,15 @@ export const ConfigPage: React.FC<ConfigPageProps> = ({ lang, user }) => {
                   💬 {{fr: 'Connexion WhatsApp', ar: 'ربط واتساب'}[lang]}
                 </h2>
                 <p className="text-white/80 text-xs font-bold mt-1">
-                  {{fr: 'Envoi automatique et gratuit des documents depuis le WhatsApp de l\'agence', ar: 'إرسال تلقائي ومجاني للمستندات من واتساب الوكالة'}[lang]}
+                  {{fr: 'Envoi automatique des documents depuis le WhatsApp de l\'agence', ar: 'إرسال تلقائي للمستندات من واتساب الوكالة'}[lang]}
                 </p>
               </div>
 
-              {/* Serveur WhatsApp gratuit */}
+              {/* Serveur WhatsApp */}
               <div className="p-8 space-y-4 border-b border-saas-border">
                 <div className="flex items-center justify-between gap-3 flex-wrap">
                   <h3 className="font-black text-saas-text-main">
-                    🟢 {{fr: 'WhatsApp de l\'agence (gratuit)', ar: 'واتساب الوكالة (مجاني)'}[lang]}
+                    🟢 {{fr: 'WhatsApp de l\'agence', ar: 'واتساب الوكالة'}[lang]}
                   </h3>
                   <button
                     type="button"
@@ -1111,7 +1111,7 @@ export const ConfigPage: React.FC<ConfigPageProps> = ({ lang, user }) => {
                   <div className="p-4 rounded-xl bg-green-50 border-2 border-green-200 flex items-center justify-between gap-3 flex-wrap">
                     <div>
                       <p className="font-bold text-green-800">✅ {{fr: 'Connecté', ar: 'متصل'}[lang]} : <span dir="ltr">+{waServer.number}</span></p>
-                      <p className="text-xs text-green-700">{{fr: 'Les documents partent automatiquement depuis ce numéro, sans frais.', ar: 'تُرسل المستندات تلقائيًا من هذا الرقم مجانًا.'}[lang]}</p>
+                      <p className="text-xs text-green-700">{{fr: 'Les documents partent automatiquement depuis ce numéro.', ar: 'تُرسل المستندات تلقائيًا من هذا الرقم.'}[lang]}</p>
                     </div>
                     <button
                       type="button"
@@ -1151,7 +1151,7 @@ export const ConfigPage: React.FC<ConfigPageProps> = ({ lang, user }) => {
                       {{fr: 'Activer l\'envoi automatique', ar: 'تفعيل الإرسال التلقائي'}[lang]}
                     </span>
                     <p className="text-xs text-saas-text-muted">
-                      {{fr: 'Quand désactivé : envoi manuel gratuit (click-to-chat).', ar: 'عند الإيقاف: إرسال يدوي مجاني.'}[lang]}
+                      {{fr: 'Quand désactivé : envoi manuel (click-to-chat).', ar: 'عند الإيقاف: إرسال يدوي.'}[lang]}
                     </p>
                   </div>
                   <input

@@ -9,7 +9,7 @@ import { EmailService } from './emailService';
  * inspection, facture, reçu, engagement, réservation) au numéro WhatsApp d'un
  * client — exactement comme l'envoi par email, mais via WhatsApp.
  *
- * Solution 100 % GRATUITE et compatible Vercel (serverless / sans état) :
+ * Solution compatible Vercel (serverless / sans état) :
  *   1. Le PDF est généré côté navigateur (html2pdf, déjà utilisé pour l'email).
  *   2. Le PDF est téléversé dans le bucket Supabase Storage public « documents »
  *      afin d'obtenir une URL publique (téléchargeable par le client).
