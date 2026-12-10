@@ -85,11 +85,20 @@ export default async function handler(req, res) {
     }
 
     const fileName = (payload.fileName || 'document.pdf').replace(/[^a-z0-9_.-]/gi, '_');
-    const caption = payload.caption || '';
+    const caption = payload.templateBodyParam
+      ? `Bonjour ${payload.templateBodyParam}, veuillez trouver ci-joint votre document de location. Merci de votre confiance.`
+      : payload.caption || '';
+
+    // Le client a-t-il écrit à l'agence dans les dernières 24 h ? (fenêtre de
+    // service Meta) → envoi du document GRATUIT, sans modèle payant.
+    // Marge de 30 min pour ne pas tomber juste à la fermeture de la fenêtre.
+    const windowOpen = await clientWroteRecently(to);
 
     // Construction du message WhatsApp
     let message;
-    if (payload.templateName) {
+    let mode = 'document';
+    if (payload.templateName && !windowOpen) {
+      mode = 'template';
       // --- Mode TEMPLATE (recommandé pour l'envoi aux clients) ---
       const components = [
         {
@@ -160,11 +169,43 @@ export default async function handler(req, res) {
     return res.status(200).json({
       success: true,
       message: 'WhatsApp envoyé',
+      mode, // 'document' = gratuit (client a écrit < 24 h), 'template' = payant
       messageId: data?.messages?.[0]?.id || null,
       waId: data?.contacts?.[0]?.wa_id || null,
     });
   } catch (error) {
     console.error('send-whatsapp error:', error);
     return res.status(500).json({ success: false, error: error.message || 'Internal server error' });
+  }
+}
+
+// --- Fenêtre de 24 h : dernier message reçu du client (table whatsapp_inbound,
+// alimentée par /api/whatsapp-webhook). En cas d'erreur, on considère la
+// fenêtre fermée : le modèle (payant mais fiable) est alors utilisé.
+const SUPABASE_URL =
+  process.env.SUPABASE_URL ||
+  process.env.VITE_SUPABASE_URL ||
+  'https://bmwgwmaapiojtwruprzz.supabase.co';
+const SUPABASE_KEY =
+  process.env.SUPABASE_SERVICE_ROLE_KEY ||
+  process.env.SUPABASE_ANON_KEY ||
+  process.env.VITE_SUPABASE_ANON_KEY ||
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJtd2d3bWFhcGlvanR3cnVwcnp6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg1MzUwNTEsImV4cCI6MjEwNDExMTA1MX0.j3rdjtK6h1PonGNIknSnOMwSJRub3FPgi4XOXD_5YNc';
+
+async function clientWroteRecently(phone) {
+  try {
+    const since = new Date(Date.now() - (24 * 60 - 30) * 60 * 1000).toISOString();
+    const url =
+      `${SUPABASE_URL}/rest/v1/whatsapp_inbound?select=phone` +
+      `&phone=eq.${encodeURIComponent(phone)}` +
+      `&last_message_at=gte.${encodeURIComponent(since)}&limit=1`;
+    const resp = await fetch(url, {
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
+    });
+    if (!resp.ok) return false;
+    const rows = await resp.json();
+    return Array.isArray(rows) && rows.length > 0;
+  } catch {
+    return false;
   }
 }
