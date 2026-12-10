@@ -118,7 +118,7 @@ export class WhatsAppService {
     clientPhone: string;
     templateLang: 'fr' | 'ar';
     documentType: string;
-  }): Promise<{ success: boolean; message: string; pdfUrl?: string; free?: boolean }> {
+  }): Promise<{ success: boolean; message: string; pdfUrl?: string }> {
     try {
       const { settings } = params;
       if (!settings.enabled || !settings.phone_number_id || !settings.access_token) {
@@ -197,7 +197,6 @@ export class WhatsAppService {
         success: true,
         message: params.templateLang === 'fr' ? 'WhatsApp envoyé automatiquement' : 'تم إرسال واتساب تلقائيًا',
         pdfUrl,
-        free: data?.mode === 'document',
       };
     } catch (error: any) {
       console.error('sendViaCloudAPI error:', error);
@@ -237,18 +236,6 @@ export class WhatsAppService {
     }
 
     return urlData.publicUrl;
-  }
-
-  /**
-   * Lien « click to chat » vers le numéro de l'AGENCE, avec un message
-   * pré-rempli. Affiché en QR code : le client le scanne et envoie « Bonjour »,
-   * ce qui ouvre la fenêtre de 24 h → le document lui est envoyé gratuitement.
-   */
-  static agencyChatLink(businessNumber: string, countryCode: string = WhatsAppService.DEFAULT_COUNTRY_CODE): string {
-    const phone = WhatsAppService.normalizePhone(businessNumber, countryCode);
-    if (!WhatsAppService.isValidPhone(phone)) return '';
-    const text = 'Bonjour, je souhaite recevoir mon contrat de location sur WhatsApp.';
-    return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
   }
 
   /** Libellés des documents (pour le message WhatsApp). */

@@ -5,7 +5,6 @@ import { Language, ReservationDetails, WhatsAppSettings } from '../types';
 import { EmailService } from '../services/emailService';
 import { WhatsAppService } from '../services/whatsappService';
 import { DatabaseService } from '../services/DatabaseService';
-import QRCode from 'qrcode';
 
 interface SendContractModalProps {
   lang: Language;
@@ -75,18 +74,6 @@ export const SendContractModal: React.FC<SendContractModalProps> = ({
       })
       .catch((e) => console.warn('getWhatsAppSettings failed', e));
   }, []);
-
-  // QR code « le client écrit à l'agence » → envoi gratuit dans les 24 h.
-  const [agencyQr, setAgencyQr] = useState('');
-  useEffect(() => {
-    const link = waSettings?.business_number
-      ? WhatsAppService.agencyChatLink(waSettings.business_number, waSettings.default_country_code || countryCode)
-      : '';
-    if (!link) { setAgencyQr(''); return; }
-    QRCode.toDataURL(link, { width: 240, margin: 1 })
-      .then(setAgencyQr)
-      .catch(() => setAgencyQr(''));
-  }, [waSettings?.business_number, waSettings?.default_country_code]);
 
   // Clear notification after 4 seconds
   useEffect(() => {
@@ -265,8 +252,8 @@ export const SendContractModal: React.FC<SendContractModalProps> = ({
           setNotification({
             type: 'success',
             message: lang === 'fr'
-              ? `${documentNames[documentType]} envoyé sur WhatsApp ✅${result.free ? ' (gratuit)' : ''}`
-              : `تم إرسال ${documentNames[documentType]} على واتساب ✅${result.free ? ' (مجاني)' : ''}`,
+              ? `${documentNames[documentType]} envoyé sur WhatsApp ✅`
+              : `تم إرسال ${documentNames[documentType]} على واتساب ✅`,
           });
           setTimeout(() => onClose(), 1800);
         } else {
@@ -400,20 +387,6 @@ export const SendContractModal: React.FC<SendContractModalProps> = ({
                       ? '⚠️ Envoi automatique non configuré : Configuration → WhatsApp (Access Token + activer).'
                       : '⚠️ الإرسال التلقائي غير مُهيأ: الإعدادات ← واتساب (رمز الوصول + التفعيل).')}
               </p>
-              {agencyQr && (
-                <div className="flex items-center gap-3 p-3 border-2 border-green-200 bg-green-50 rounded-lg">
-                  <img
-                    src={agencyQr}
-                    alt="QR WhatsApp"
-                    className="w-24 h-24 rounded bg-white p-1 shrink-0"
-                  />
-                  <p className="text-[12px] text-green-900 leading-snug">
-                    {lang === 'fr'
-                      ? <>💚 <b>Envoi gratuit :</b> demandez au client de scanner ce QR code et d'envoyer le message pré-rempli. Pendant 24 h, ses documents lui sont envoyés gratuitement.</>
-                      : <>💚 <b>إرسال مجاني:</b> اطلب من العميل مسح رمز QR وإرسال الرسالة الجاهزة. خلال 24 ساعة تُرسل مستنداته مجانًا.</>}
-                  </p>
-                </div>
-              )}
             </div>
 
             {/* Template Language Selection */}
