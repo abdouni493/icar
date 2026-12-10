@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Language, ReservationDetails } from '../types';
+import { ReservationsService } from '../services/ReservationsService';
 import { motion, AnimatePresence } from 'motion/react';
 import { Calendar, Clock, MapPin, ChevronLeft, ChevronRight, User, Car as CarIcon, Phone, Mail, Fuel, Wrench, ChevronDown, ChevronUp, Image as ImageIcon, X, LayoutGrid, AlertTriangle, CheckCircle, CalendarDays } from 'lucide-react';
 
@@ -46,6 +47,36 @@ export const ReservationTimelineView: React.FC<ReservationTimelineViewProps> = (
 
   /** Nombre de réservations écartées, signalé à l'utilisateur. */
   const skippedCount = (incomingReservations?.length || 0) - reservations.length;
+
+  /** Réservations orphelines (véhicule / client supprimé, dates manquantes). */
+  const orphanReservations = useMemo(
+    () => (incomingReservations || []).filter(
+      res => !!res && !!res.id && !reservations.includes(res)
+    ),
+    [incomingReservations, reservations]
+  );
+  const [cleaningOrphans, setCleaningOrphans] = useState(false);
+
+  /** Envoie les réservations orphelines à la corbeille (suppression réversible). */
+  const handleCleanOrphans = async () => {
+    if (orphanReservations.length === 0) return;
+    const ok = window.confirm(
+      lang === 'fr'
+        ? `Envoyer ${orphanReservations.length} réservation(s) incomplète(s) à la corbeille ? Vous pourrez ensuite les supprimer définitivement depuis la corbeille.`
+        : `نقل ${orphanReservations.length} حجز/حجوزات غير مكتملة إلى سلة المحذوفات؟`
+    );
+    if (!ok) return;
+    setCleaningOrphans(true);
+    try {
+      for (const res of orphanReservations) {
+        await ReservationsService.deleteReservation(res.id);
+      }
+      window.location.reload();
+    } catch (err: any) {
+      alert(err?.message || String(err));
+      setCleaningOrphans(false);
+    }
+  };
 
   const [currentDate, setCurrentDate] = useState(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);
@@ -402,6 +433,16 @@ export const ReservationTimelineView: React.FC<ReservationTimelineViewProps> = (
               ? `${skippedCount} réservation(s) ne sont pas affichées : véhicule, client ou dates manquants.`
               : `${skippedCount} حجز/حجوزات غير معروضة: المركبة أو العميل أو التواريخ مفقودة.`}
           </p>
+          <button
+            type="button"
+            onClick={handleCleanOrphans}
+            disabled={cleaningOrphans}
+            className="ml-auto flex-shrink-0 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white text-xs font-black uppercase tracking-wide"
+          >
+            {cleaningOrphans
+              ? (lang === 'fr' ? 'Nettoyage…' : 'جارٍ التنظيف…')
+              : (lang === 'fr' ? 'Mettre à la corbeille' : 'نقل إلى السلة')}
+          </button>
         </div>
       )}
 

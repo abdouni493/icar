@@ -175,17 +175,9 @@ export const getConditionsTemplate = (language: 'ar' | 'fr'): ConditionsTemplate
 
 /**
  * Generate HTML content for printing conditions.
- * Pixel-matches the ConditionsPersonalizer modal UI exactly:
- *   - Blue gradient header  : linear-gradient(135deg, #003399 → #0047b2)
- *   - Title                 : 24px / 800
- *   - Subtitle              : 14px italic
- *   - Condition font        : 14px / 1.7  (bold #003399 prefix)
- *   - Row divider           : 1px solid #eef0f7, padding 10px 0
- *   - Acceptance box        : bg #f0f4ff, border #b8ccee, 13.5px / 600
- *   - Signature label       : 13px / 700 / #003399
- *   - Signature line height : 50px, bg #f8faff
- *   - Side padding          : 56px (matches card padding 44px 56px)
- *   - Page border           : 2px solid #003399
+ * Uses the same « OR & NOIR » palette as the printed contract
+ * (see components/printTheme.ts): gold #B8912E / #8A6A16, warm ink #14130E,
+ * cream backgrounds #FBF7EA / #FCFAF2 and gold-beige dividers #E4D8B0.
  */
 export const generateConditionsPrintHTML = (language: 'ar' | 'fr'): string => {
   const template = getConditionsTemplate(language);
@@ -227,7 +219,7 @@ export const generateConditionsPrintHTML = (language: 'ar' | 'fr'): string => {
 
     body {
       font-family: 'Arial', 'Helvetica Neue', sans-serif;
-      color: #222;
+      color: #14130E;
       direction: ${dir};
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
@@ -241,13 +233,14 @@ export const generateConditionsPrintHTML = (language: 'ar' | 'fr'): string => {
       display: flex;
       flex-direction: column;
       background: white;
-      border: 2px solid #003399;
+      border: 2px solid #14130E;
     }
 
     /* ── HEADER (÷1.2) ── */
     .header {
-      background: linear-gradient(135deg, #003399 0%, #0047b2 100%);
-      color: white;
+      background: #FBF7EA;
+      color: #8A6A16;
+      border-bottom: 3px solid #B8912E;
       padding: 18px 47px 15px;
       text-align: center;
       flex-shrink: 0;
@@ -263,9 +256,8 @@ export const generateConditionsPrintHTML = (language: 'ar' | 'fr'): string => {
     .header p {
       font-size: 11.5px;
       margin: 0;
-      opacity: 0.88;
       font-style: italic;
-      color: rgba(255,255,255,0.88);
+      color: #302C21;
     }
 
     /* ── CONTENT (÷1.2) ── */
@@ -277,33 +269,34 @@ export const generateConditionsPrintHTML = (language: 'ar' | 'fr'): string => {
     /* ── CONDITION ROWS (÷1.2) ── */
     .condition-item {
       padding: 8px 0;
-      border-bottom: 1px solid #eef0f7;
+      border-bottom: 1px solid #E4D8B0;
     }
     .condition-item:last-child { border-bottom: none; }
 
     .condition-text {
       font-size: 11.5px;
-      color: #222;
+      color: #14130E;
       line-height: 1.55;
       margin: 0;
       text-align: ${textAlign};
     }
 
     .condition-title {
-      font-weight: 700;
-      color: #003399;
+      font-weight: 800;
+      color: #8A6A16;
     }
 
     /* ── ACCEPTANCE (÷1.2) ── */
     .acceptance {
       margin: 17px 47px 0;
       padding: 8px 12px;
-      background: #f0f4ff;
+      background: #FBF7EA;
       border-radius: 5px;
-      border: 1px solid #b8ccee;
+      border: 1px solid #E4D8B0;
+      border-${isArabic ? 'right' : 'left'}: 4px solid #B8912E;
       font-size: 11px;
-      color: #003399;
-      font-weight: 600;
+      color: #14130E;
+      font-weight: 700;
       text-align: ${textAlign};
     }
 
@@ -311,7 +304,7 @@ export const generateConditionsPrintHTML = (language: 'ar' | 'fr'): string => {
     .signatures-section {
       margin: 23px 47px 0;
       padding-top: 15px;
-      border-top: 2px solid #003399;
+      border-top: 2px solid #B8912E;
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 27px;
@@ -320,27 +313,27 @@ export const generateConditionsPrintHTML = (language: 'ar' | 'fr'): string => {
     .signature-block { text-align: center; }
 
     .signature-line {
-      border-top: 2px solid #003399;
+      border-top: 2px solid #B8912E;
       height: 42px;
       margin-bottom: 8px;
-      background: #f8faff;
+      background: #FCFAF2;
       border-radius: 4px 4px 0 0;
     }
 
     .signature-label {
       font-size: 11px;
-      font-weight: 700;
-      color: #003399;
+      font-weight: 800;
+      color: #8A6A16;
       letter-spacing: 0.2px;
     }
 
     .print-date {
       text-align: center;
       font-size: 9px;
-      color: #888;
+      color: #8A6A16;
       margin: 13px 47px 0;
       padding-top: 10px;
-      border-top: 1px solid #dde3f5;
+      border-top: 1px solid #E4D8B0;
     }
 
     @media print {
