@@ -252,8 +252,8 @@ export const SendContractModal: React.FC<SendContractModalProps> = ({
           setNotification({
             type: 'success',
             message: lang === 'fr'
-              ? `${documentNames[documentType]} envoyé sur WhatsApp ✅`
-              : `تم إرسال ${documentNames[documentType]} على واتساب ✅`,
+              ? `${documentNames[documentType]} envoyé sur WhatsApp ✅${result.free ? ' (gratuit)' : ''}`
+              : `تم إرسال ${documentNames[documentType]} على واتساب ✅${result.free ? ' (مجاني)' : ''}`,
           });
           setTimeout(() => onClose(), 1800);
         } else {

@@ -118,7 +118,7 @@ export class WhatsAppService {
     clientPhone: string;
     templateLang: 'fr' | 'ar';
     documentType: string;
-  }): Promise<{ success: boolean; message: string; pdfUrl?: string }> {
+  }): Promise<{ success: boolean; message: string; pdfUrl?: string; free?: boolean }> {
     try {
       const { settings } = params;
       if (!settings.enabled || !settings.phone_number_id || !settings.access_token) {
@@ -197,6 +197,7 @@ export class WhatsAppService {
         success: true,
         message: params.templateLang === 'fr' ? 'WhatsApp envoyé automatiquement' : 'تم إرسال واتساب تلقائيًا',
         pdfUrl,
+        free: data?.mode === 'document',
       };
     } catch (error: any) {
       console.error('sendViaCloudAPI error:', error);
