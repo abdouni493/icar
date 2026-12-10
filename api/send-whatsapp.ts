@@ -179,7 +179,7 @@ export default async function handler(req, res) {
   }
 }
 
-// --- Fenêtre de 24 h : dernier message reçu du client (table whatsapp_inbound,
+// --- Fenêtre de 24 h : dernier message reçu du client (fichier documents/whatsapp-inbound/<numéro>.json,
 // alimentée par /api/whatsapp-webhook). En cas d'erreur, on considère la
 // fenêtre fermée : le modèle (payant mais fiable) est alors utilisé.
 const SUPABASE_URL =
@@ -194,17 +194,14 @@ const SUPABASE_KEY =
 
 async function clientWroteRecently(phone) {
   try {
-    const since = new Date(Date.now() - (24 * 60 - 30) * 60 * 1000).toISOString();
-    const url =
-      `${SUPABASE_URL}/rest/v1/whatsapp_inbound?select=phone` +
-      `&phone=eq.${encodeURIComponent(phone)}` +
-      `&last_message_at=gte.${encodeURIComponent(since)}&limit=1`;
-    const resp = await fetch(url, {
-      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
-    });
+    const resp = await fetch(
+      `${SUPABASE_URL}/storage/v1/object/authenticated/documents/whatsapp-inbound/${encodeURIComponent(phone)}.json`,
+      { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } },
+    );
     if (!resp.ok) return false;
-    const rows = await resp.json();
-    return Array.isArray(rows) && rows.length > 0;
+    const data = await resp.json();
+    const last = new Date(data?.last_message_at).getTime();
+    return Number.isFinite(last) && Date.now() - last < (24 * 60 - 30) * 60 * 1000;
   } catch {
     return false;
   }

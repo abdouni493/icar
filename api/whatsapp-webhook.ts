@@ -3,7 +3,7 @@
 // Webhook WhatsApp Cloud API (Meta).
 //
 // Enregistre l'heure du dernier message reçu de chaque client dans la table
-// Supabase « whatsapp_inbound ». Quand un client a écrit à l'agence dans les
+// Supabase (fichiers documents/whatsapp-inbound/<numéro>.json). Quand un client a écrit à l'agence dans les
 // dernières 24 h, /api/send-whatsapp peut lui envoyer le document GRATUITEMENT
 // (message document simple, sans modèle payant).
 //
@@ -80,28 +80,29 @@ export default async function handler(req, res) {
           const ts = Number(m?.timestamp) ? new Date(Number(m.timestamp) * 1000) : new Date();
           rows.push({
             phone,
-            name: names[phone] || null,
             last_message_at: ts.toISOString(),
-            last_message_text: m?.text?.body ? String(m.text.body).slice(0, 500) : `[${m?.type || 'message'}]`,
           });
         }
       }
     }
 
-    if (rows.length) {
-      const resp = await fetch(`${SUPABASE_URL}/rest/v1/whatsapp_inbound?on_conflict=phone`, {
-        method: 'POST',
-        headers: {
-          apikey: SUPABASE_KEY,
-          Authorization: `Bearer ${SUPABASE_KEY}`,
-          'Content-Type': 'application/json',
-          Prefer: 'resolution=merge-duplicates,return=minimal',
+    // Un petit fichier JSON par client dans le stockage Supabase (bucket
+    // « documents ») : aucune table à créer.
+    for (const row of rows) {
+      const resp = await fetch(
+        `${SUPABASE_URL}/storage/v1/object/documents/whatsapp-inbound/${row.phone}.json`,
+        {
+          method: 'POST',
+          headers: {
+            apikey: SUPABASE_KEY,
+            Authorization: `Bearer ${SUPABASE_KEY}`,
+            'Content-Type': 'application/json',
+            'x-upsert': 'true',
+          },
+          body: JSON.stringify({ last_message_at: row.last_message_at }),
         },
-        body: JSON.stringify(rows),
-      });
-      if (!resp.ok) {
-        console.error('whatsapp_inbound upsert failed:', resp.status, await resp.text());
-      }
+      );
+      if (!resp.ok) console.error('whatsapp-inbound save failed:', resp.status, await resp.text());
     }
 
     // Toujours répondre 200 rapidement, sinon Meta renvoie la notification.
