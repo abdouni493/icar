@@ -54,6 +54,34 @@ export const ConfigPage: React.FC<ConfigPageProps> = ({ lang, user }) => {
     confirmPassword: '',
   });
 
+  // Serveur WhatsApp gratuit (Render) : état + QR code, via /api/whatsapp-server
+  const [waServer, setWaServer] = useState<{ configured?: boolean; connected?: boolean; number?: string | null; qr?: string | null; error?: string } | null>(null);
+  const [waServerLoading, setWaServerLoading] = useState(false);
+  const loadWaServer = async (action: 'status' | 'logout' = 'status') => {
+    setWaServerLoading(true);
+    try {
+      if (action === 'logout') {
+        await fetch('/api/whatsapp-server?action=logout', { method: 'POST' });
+        await new Promise((r) => setTimeout(r, 3000));
+      }
+      const r = await fetch('/api/whatsapp-server?action=status', { cache: 'no-store' });
+      setWaServer(await r.json());
+    } catch (e: any) {
+      setWaServer({ configured: true, connected: false, error: e?.message || 'Erreur' });
+    } finally {
+      setWaServerLoading(false);
+    }
+  };
+  useEffect(() => {
+    if (activeTab !== 'whatsapp') return;
+    loadWaServer();
+    // Rafraîchit le QR code / l'état tant que la page est ouverte et non connectée.
+    const t = setInterval(() => { if (!waServerConnectedRef.current) loadWaServer(); }, 8000);
+    return () => clearInterval(t);
+  }, [activeTab]);
+  const waServerConnectedRef = React.useRef(false);
+  useEffect(() => { waServerConnectedRef.current = !!waServer?.connected; }, [waServer?.connected]);
+
   // WhatsApp Cloud API settings
   const [whatsappData, setWhatsappData] = useState({
     enabled: false,
@@ -1052,11 +1080,70 @@ export const ConfigPage: React.FC<ConfigPageProps> = ({ lang, user }) => {
                   💬 {{fr: 'Connexion WhatsApp', ar: 'ربط واتساب'}[lang]}
                 </h2>
                 <p className="text-white/80 text-xs font-bold mt-1">
-                  {{fr: 'Envoi automatique des documents via WhatsApp Cloud API (Meta)', ar: 'إرسال تلقائي للمستندات عبر WhatsApp Cloud API'}[lang]}
+                  {{fr: 'Envoi automatique et gratuit des documents depuis le WhatsApp de l\'agence', ar: 'إرسال تلقائي ومجاني للمستندات من واتساب الوكالة'}[lang]}
                 </p>
               </div>
 
-              <form className="p-8 space-y-6" onSubmit={handleSaveWhatsApp}>
+              {/* Serveur WhatsApp gratuit */}
+              <div className="p-8 space-y-4 border-b border-saas-border">
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <h3 className="font-black text-saas-text-main">
+                    🟢 {{fr: 'WhatsApp de l\'agence (gratuit)', ar: 'واتساب الوكالة (مجاني)'}[lang]}
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => loadWaServer()}
+                    disabled={waServerLoading}
+                    className="py-2 px-4 rounded-xl text-sm font-bold bg-white border-2 border-green-500 text-green-600 hover:bg-green-50 disabled:opacity-50 flex items-center gap-2"
+                  >
+                    {waServerLoading && <Loader2 className="w-4 h-4 animate-spin" />}
+                    {{fr: 'Actualiser', ar: 'تحديث'}[lang]}
+                  </button>
+                </div>
+
+                {!waServer ? (
+                  <p className="text-sm text-saas-text-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> {{fr: 'Vérification du serveur… (jusqu\'à 1 min s\'il était en veille)', ar: 'جارٍ التحقق من الخادم…'}[lang]}</p>
+                ) : !waServer.configured ? (
+                  <p className="p-4 rounded-xl bg-amber-50 border-2 border-amber-200 text-sm text-amber-900">
+                    {{fr: 'Serveur non configuré : ajoutez WA_SERVER_URL et WA_SERVER_KEY dans Vercel puis redéployez.', ar: 'الخادم غير مُهيأ: أضف WA_SERVER_URL و WA_SERVER_KEY في Vercel ثم أعد النشر.'}[lang]}
+                  </p>
+                ) : waServer.connected ? (
+                  <div className="p-4 rounded-xl bg-green-50 border-2 border-green-200 flex items-center justify-between gap-3 flex-wrap">
+                    <div>
+                      <p className="font-bold text-green-800">✅ {{fr: 'Connecté', ar: 'متصل'}[lang]} : <span dir="ltr">+{waServer.number}</span></p>
+                      <p className="text-xs text-green-700">{{fr: 'Les documents partent automatiquement depuis ce numéro, sans frais.', ar: 'تُرسل المستندات تلقائيًا من هذا الرقم مجانًا.'}[lang]}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => { if (window.confirm(lang === 'fr' ? 'Déconnecter ce numéro WhatsApp du serveur ?' : 'فصل رقم واتساب هذا عن الخادم؟')) loadWaServer('logout'); }}
+                      disabled={waServerLoading}
+                      className="py-2 px-4 rounded-xl text-sm font-bold bg-white border-2 border-red-300 text-red-600 hover:bg-red-50 disabled:opacity-50"
+                    >
+                      {{fr: 'Changer de numéro', ar: 'تغيير الرقم'}[lang]}
+                    </button>
+                  </div>
+                ) : waServer.qr ? (
+                  <div className="flex flex-col sm:flex-row items-center gap-5 p-4 rounded-xl bg-slate-50 border-2 border-slate-200">
+                    <img src={waServer.qr} alt="QR WhatsApp" className="w-56 h-56 bg-white p-2 rounded-lg" />
+                    <div className="text-sm text-saas-text-main space-y-1">
+                      <p className="font-bold">{{fr: 'Scannez avec le téléphone de l\'agence :', ar: 'امسح بهاتف الوكالة:'}[lang]}</p>
+                      <p>1. {{fr: 'Ouvrez WhatsApp', ar: 'افتح واتساب'}[lang]}</p>
+                      <p>2. {{fr: 'Appareils connectés → Connecter un appareil', ar: 'الأجهزة المرتبطة ← ربط جهاز'}[lang]}</p>
+                      <p>3. {{fr: 'Scannez ce QR code (il se renouvelle tout seul)', ar: 'امسح رمز QR (يتجدد تلقائيًا)'}[lang]}</p>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="p-4 rounded-xl bg-amber-50 border-2 border-amber-200 text-sm text-amber-900">
+                    {waServer.error || (lang === 'fr' ? 'Serveur en cours de connexion… réessayez dans quelques secondes.' : 'الخادم قيد الاتصال… أعد المحاولة بعد ثوانٍ.')}
+                  </p>
+                )}
+              </div>
+
+              <details className="group">
+                <summary className="px-8 py-4 cursor-pointer text-sm font-bold text-saas-text-muted hover:text-saas-text-main select-none">
+                  {{fr: 'Méthode officielle Meta (payante, optionnelle)', ar: 'طريقة Meta الرسمية (مدفوعة، اختيارية)'}[lang]}
+                </summary>
+              <form className="p-8 pt-2 space-y-6" onSubmit={handleSaveWhatsApp}>
                 {/* Enable toggle */}
                 <label className="flex items-center justify-between gap-3 p-4 bg-green-50 rounded-xl border-2 border-green-200 cursor-pointer">
                   <div>
@@ -1225,6 +1312,7 @@ export const ConfigPage: React.FC<ConfigPageProps> = ({ lang, user }) => {
                   </button>
                 </div>
               </form>
+              </details>
             </motion.div>
           )}
 

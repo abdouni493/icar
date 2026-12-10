@@ -121,13 +121,6 @@ export class WhatsAppService {
   }): Promise<{ success: boolean; message: string; pdfUrl?: string; free?: boolean }> {
     try {
       const { settings } = params;
-      if (!settings.enabled || !settings.phone_number_id || !settings.access_token) {
-        throw new Error(
-          params.templateLang === 'fr'
-            ? 'WhatsApp automatique non configuré. Configurez-le dans Paramètres → WhatsApp.'
-            : 'واتساب التلقائي غير مُهيأ. قم بإعداده في الإعدادات → واتساب.',
-        );
-      }
 
       const phone = WhatsAppService.normalizePhone(
         params.clientPhone,

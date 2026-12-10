@@ -192,17 +192,6 @@ export const SendContractModal: React.FC<SendContractModalProps> = ({
       return;
     }
 
-    // Envoi uniquement automatique (WhatsApp Cloud API) : on ne quitte jamais l'application.
-    const autoMode = !!(waSettings?.enabled && waSettings?.phone_number_id && waSettings?.access_token);
-    if (!autoMode) {
-      setNotification({
-        type: 'error',
-        message: lang === 'fr'
-          ? 'Envoi WhatsApp automatique non configuré. Allez dans Configuration → WhatsApp : collez l\'Access Token et activez l\'envoi automatique.'
-          : 'الإرسال التلقائي عبر واتساب غير مُهيأ. اذهب إلى الإعدادات ← واتساب: أدخل رمز الوصول وفعّل الإرسال التلقائي.',
-      });
-      return;
-    }
 
     try {
       setWhatsappLoading(true);
@@ -239,7 +228,7 @@ export const SendContractModal: React.FC<SendContractModalProps> = ({
       {
         // ===== ENVOI AUTOMATIQUE via WhatsApp Cloud API =====
         const result = await WhatsAppService.sendViaCloudAPI({
-          settings: waSettings!,
+          settings: (waSettings || {}) as WhatsAppSettings,
           reservation,
           htmlContent,
           clientPhone,
@@ -379,13 +368,9 @@ export const SendContractModal: React.FC<SendContractModalProps> = ({
                 />
               </div>
               <p className="text-[11px] text-saas-text-muted">
-                {waSettings?.enabled && waSettings?.phone_number_id && waSettings?.access_token
-                  ? (lang === 'fr'
-                      ? '⚡ Envoi automatique activé : le PDF part directement sur WhatsApp.'
-                      : '⚡ الإرسال التلقائي مفعّل: يُرسل ملف PDF مباشرة على واتساب.')
-                  : (lang === 'fr'
-                      ? '⚠️ Envoi automatique non configuré : Configuration → WhatsApp (Access Token + activer).'
-                      : '⚠️ الإرسال التلقائي غير مُهيأ: الإعدادات ← واتساب (رمز الوصول + التفعيل).')}
+                {lang === 'fr'
+                  ? '⚡ Le PDF est envoyé automatiquement sur WhatsApp (serveur de l\'agence).'
+                  : '⚡ يُرسل ملف PDF تلقائيًا على واتساب (خادم الوكالة).'}
               </p>
             </div>
 

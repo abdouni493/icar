@@ -16,6 +16,8 @@
 //
 // Identifiants fournis par le frontend (stockés côté app dans whatsapp_settings).
 
+export const config = { maxDuration: 60 };
+
 export default async function handler(req, res) {
   // CORS
   if (req.method === 'OPTIONS') {
@@ -42,6 +44,35 @@ export default async function handler(req, res) {
     const phoneNumberId = payload.phoneNumberId || process.env.WHATSAPP_PHONE_NUMBER_ID;
     const accessToken = payload.accessToken || process.env.WHATSAPP_ACCESS_TOKEN;
     const graphVersion = payload.graphVersion || process.env.WHATSAPP_GRAPH_VERSION || 'v21.0';
+
+    // --- Serveur WhatsApp gratuit (Render) : méthode principale s'il est configuré.
+    const waServer = (process.env.WA_SERVER_URL || '').replace(/\/+$/, '');
+    const waKey = process.env.WA_SERVER_KEY;
+    if (waServer && waKey && !payload.test) {
+      const to = String(payload.to || '').replace(/\D/g, '');
+      if (!to || !payload.pdfUrl) {
+        return res.status(400).json({ success: false, error: 'Numéro ou lien du PDF manquant.' });
+      }
+      const fileName = (payload.fileName || 'document.pdf').replace(/[^a-z0-9_.-]/gi, '_');
+      const caption = payload.templateBodyParam
+        ? `Bonjour ${payload.templateBodyParam}, veuillez trouver ci-joint votre document de location. Merci de votre confiance.`
+        : payload.caption || '';
+      try {
+        const r = await fetch(`${waServer}/send`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-api-key': waKey },
+          body: JSON.stringify({ to, pdfUrl: payload.pdfUrl, filename: fileName, caption }),
+          signal: AbortSignal.timeout(55000),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok && d?.success) {
+          return res.status(200).json({ success: true, message: 'WhatsApp envoyé', mode: 'server', messageId: d.messageId || null });
+        }
+        return res.status(502).json({ success: false, error: `Serveur WhatsApp : ${d?.error || 'erreur ' + r.status}` });
+      } catch (e) {
+        return res.status(502).json({ success: false, error: `Serveur WhatsApp injoignable : ${e?.message || e}` });
+      }
+    }
 
     if (!phoneNumberId || !accessToken) {
       return res.status(400).json({
@@ -88,29 +119,6 @@ export default async function handler(req, res) {
     const caption = payload.templateBodyParam
       ? `Bonjour ${payload.templateBodyParam}, veuillez trouver ci-joint votre document de location. Merci de votre confiance.`
       : payload.caption || '';
-
-    // 1) Serveur WhatsApp gratuit (Render) s'il est configuré ; en cas d'échec,
-    //    on bascule sur l'API officielle Meta ci-dessous.
-    const waServer = (process.env.WA_SERVER_URL || '').replace(/\/+$/, '');
-    if (waServer && process.env.WA_SERVER_KEY) {
-      try {
-        const r = await fetch(`${waServer}/send`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-api-key': process.env.WA_SERVER_KEY },
-          body: JSON.stringify({ to, pdfUrl: payload.pdfUrl, filename: fileName, caption }),
-          signal: AbortSignal.timeout(25000),
-        });
-        const d = await r.json().catch(() => ({}));
-        if (r.ok && d?.success) {
-          return res.status(200).json({ success: true, message: 'WhatsApp envoyé', mode: 'server', messageId: d.messageId || null });
-        }
-        // Numéro sans WhatsApp : inutile d'essayer Meta.
-        if (r.status === 404) return res.status(400).json({ success: false, error: d?.error || "Ce numéro n'a pas WhatsApp." });
-        console.error('WA server failed, fallback Meta:', r.status, d?.error);
-      } catch (e) {
-        console.error('WA server unreachable, fallback Meta:', e?.message);
-      }
-    }
 
     // Le client a-t-il écrit à l'agence dans les dernières 24 h ? (fenêtre de
     // service Meta) → envoi du document GRATUIT, sans modèle payant.

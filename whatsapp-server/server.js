@@ -72,6 +72,16 @@ http.createServer(async (req, res) => {
 
     if (url.pathname === '/status') return json(res, 200, { connected, number: me, qrPending: !!lastQr });
 
+    if (url.pathname === '/qr.json') {
+      const qr = !connected && lastQr ? await QRCode.toDataURL(lastQr, { width: 300, margin: 1 }) : null;
+      return json(res, 200, { connected, number: me, qr });
+    }
+
+    if (url.pathname === '/logout' && req.method === 'POST') {
+      try { await sock?.logout(); } catch {}
+      return json(res, 200, { success: true });
+    }
+
     if (url.pathname === '/qr') {
       let inner;
       if (connected) inner = `<h2>✅ Connecté : +${me}</h2><p>Vous pouvez fermer cette page.</p>`;
@@ -86,14 +96,27 @@ http.createServer(async (req, res) => {
       const { to, pdfUrl, filename, caption } = await readBody(req);
       const phone = String(to || '').replace(/\D/g, '');
       if (!phone || !pdfUrl) return json(res, 400, { success: false, error: 'to et pdfUrl requis' });
-      const [exists] = await sock.onWhatsApp(phone);
-      if (!exists?.exists) return json(res, 404, { success: false, error: "Ce numéro n'a pas WhatsApp." });
-      const sent = await sock.sendMessage(exists.jid, {
-        document: { url: pdfUrl },
+      console.log('Envoi vers', phone, pdfUrl);
+      // Vérifie que le numéro a WhatsApp (10 s max ; sinon on tente quand même).
+      let jid = `${phone}@s.whatsapp.net`;
+      try {
+        const r = await Promise.race([sock.onWhatsApp(phone), new Promise((_, j) => setTimeout(() => j(new Error('timeout')), 10000))]);
+        if (Array.isArray(r) && r[0]) {
+          if (!r[0].exists) return json(res, 404, { success: false, error: "Ce numéro n'a pas WhatsApp." });
+          jid = r[0].jid;
+        }
+      } catch (e) { console.warn('onWhatsApp:', e.message); }
+      // Télécharge le PDF ici (plus fiable que de laisser Baileys le faire).
+      const pdfResp = await fetch(pdfUrl);
+      if (!pdfResp.ok) return json(res, 400, { success: false, error: `PDF inaccessible (${pdfResp.status})` });
+      const pdf = Buffer.from(await pdfResp.arrayBuffer());
+      const sent = await sock.sendMessage(jid, {
+        document: pdf,
         mimetype: 'application/pdf',
         fileName: filename || 'document.pdf',
         caption: caption || '',
       });
+      console.log('Envoyé', phone, sent?.key?.id);
       return json(res, 200, { success: true, messageId: sent?.key?.id || null });
     }
 
