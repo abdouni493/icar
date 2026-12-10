@@ -192,11 +192,17 @@ export const SendContractModal: React.FC<SendContractModalProps> = ({
       return;
     }
 
+    // Envoi uniquement automatique (WhatsApp Cloud API) : on ne quitte jamais l'application.
     const autoMode = !!(waSettings?.enabled && waSettings?.phone_number_id && waSettings?.access_token);
-
-    // Mode manuel (click-to-chat) : ouvre une fenêtre dans le geste utilisateur
-    // pour éviter le blocage des popups. En mode automatique, rien ne s'ouvre.
-    const waWindow = autoMode ? null : window.open('', '_blank');
+    if (!autoMode) {
+      setNotification({
+        type: 'error',
+        message: lang === 'fr'
+          ? 'Envoi WhatsApp automatique non configuré. Allez dans Configuration → WhatsApp : collez l\'Access Token et activez l\'envoi automatique.'
+          : 'الإرسال التلقائي عبر واتساب غير مُهيأ. اذهب إلى الإعدادات ← واتساب: أدخل رمز الوصول وفعّل الإرسال التلقائي.',
+      });
+      return;
+    }
 
     try {
       setWhatsappLoading(true);
@@ -213,8 +219,8 @@ export const SendContractModal: React.FC<SendContractModalProps> = ({
       setNotification({
         type: 'info',
         message: lang === 'fr'
-          ? `${autoMode ? 'Envoi' : 'Préparation'} du ${documentNames[documentType]} WhatsApp...`
-          : `جاري ${autoMode ? 'إرسال' : 'تحضير'} ${documentNames[documentType]} واتساب...`,
+          ? `Envoi du ${documentNames[documentType]} WhatsApp...`
+          : `جاري إرسال ${documentNames[documentType]} واتساب...`,
       });
 
       const htmlContent = await EmailService.generateDocumentHTML(reservation, templateLang, documentType);
@@ -230,7 +236,7 @@ export const SendContractModal: React.FC<SendContractModalProps> = ({
         }
       };
 
-      if (autoMode) {
+      {
         // ===== ENVOI AUTOMATIQUE via WhatsApp Cloud API =====
         const result = await WhatsAppService.sendViaCloudAPI({
           settings: waSettings!,
@@ -256,42 +262,8 @@ export const SendContractModal: React.FC<SendContractModalProps> = ({
             message: result.message || (lang === 'fr' ? 'Erreur WhatsApp' : 'خطأ واتساب'),
           });
         }
-        return;
-      }
-
-      // ===== MODE MANUEL (gratuit, click-to-chat) =====
-      const result = await WhatsAppService.sendDocument({
-        reservation,
-        htmlContent,
-        clientPhone,
-        countryCode,
-        templateLang,
-        documentType,
-      });
-
-      if (result.success && result.waLink) {
-        await persistPhone();
-        if (waWindow && !waWindow.closed) {
-          waWindow.location.href = result.waLink;
-        } else {
-          window.open(result.waLink, '_blank');
-        }
-        setNotification({
-          type: 'success',
-          message: lang === 'fr'
-            ? `WhatsApp ouvert — appuyez sur Envoyer ✅`
-            : `تم فتح واتساب — اضغط على إرسال ✅`,
-        });
-        setTimeout(() => onClose(), 1800);
-      } else {
-        if (waWindow && !waWindow.closed) waWindow.close();
-        setNotification({
-          type: 'error',
-          message: result.message || (lang === 'fr' ? 'Erreur WhatsApp' : 'خطأ واتساب'),
-        });
       }
     } catch (error: any) {
-      if (waWindow && !waWindow.closed) waWindow.close();
       console.error('Error sending via WhatsApp:', error);
       setNotification({
         type: 'error',
@@ -412,8 +384,8 @@ export const SendContractModal: React.FC<SendContractModalProps> = ({
                       ? '⚡ Envoi automatique activé : le PDF part directement sur WhatsApp.'
                       : '⚡ الإرسال التلقائي مفعّل: يُرسل ملف PDF مباشرة على واتساب.')
                   : (lang === 'fr'
-                      ? 'Le PDF sera hébergé et son lien pré-rempli dans WhatsApp (envoi manuel).'
-                      : 'سيتم استضافة ملف PDF وإدراج رابطه في واتساب (إرسال يدوي).')}
+                      ? '⚠️ Envoi automatique non configuré : Configuration → WhatsApp (Access Token + activer).'
+                      : '⚠️ الإرسال التلقائي غير مُهيأ: الإعدادات ← واتساب (رمز الوصول + التفعيل).')}
               </p>
             </div>
 
