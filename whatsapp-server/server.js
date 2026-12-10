@@ -9,6 +9,7 @@ const { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } = b
 const makeWASocket = baileys.default || baileys.makeWASocket;
 import QRCode from 'qrcode';
 import pino from 'pino';
+import * as remote from './authStore.js';
 
 const PORT = Number(process.env.PORT || 8080);
 const API_KEY = process.env.API_KEY;
@@ -20,8 +21,11 @@ let lastQr = null;
 let connected = false;
 let me = null;
 
+let restored = false;
 async function start() {
-  const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
+  if (!restored) { restored = true; await remote.restore(AUTH_DIR).catch((e) => console.error('Restauration:', e.message)); }
+  const { state, saveCreds: saveLocal } = await useMultiFileAuthState(AUTH_DIR);
+  const saveCreds = async () => { await saveLocal(); setTimeout(() => remote.save(AUTH_DIR).catch(() => {}), 2000); };
   const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
   sock = makeWASocket({ auth: state, version, logger: pino({ level: 'warn' }), browser: ['I-CAR', 'Chrome', '1.0'], markOnlineOnConnect: false, syncFullHistory: false });
   sock.ev.on('creds.update', saveCreds);
@@ -34,6 +38,7 @@ async function start() {
       if (code === DisconnectReason.loggedOut) {
         console.log('Déconnecté du téléphone : nouveau QR code');
         fs.rmSync(AUTH_DIR, { recursive: true, force: true });
+        remote.clear();
       }
       setTimeout(start, 3000);
     }
@@ -100,3 +105,5 @@ http.createServer(async (req, res) => {
 }).listen(PORT, () => console.log('Serveur WhatsApp I-CAR sur le port', PORT));
 
 start();
+// Sauvegarde régulière des clés de session (elles changent après les envois).
+setInterval(() => remote.save(AUTH_DIR).catch(() => {}), 60_000);

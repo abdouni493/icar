@@ -89,6 +89,29 @@ export default async function handler(req, res) {
       ? `Bonjour ${payload.templateBodyParam}, veuillez trouver ci-joint votre document de location. Merci de votre confiance.`
       : payload.caption || '';
 
+    // 1) Serveur WhatsApp gratuit (Render) s'il est configuré ; en cas d'échec,
+    //    on bascule sur l'API officielle Meta ci-dessous.
+    const waServer = (process.env.WA_SERVER_URL || '').replace(/\/+$/, '');
+    if (waServer && process.env.WA_SERVER_KEY) {
+      try {
+        const r = await fetch(`${waServer}/send`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-api-key': process.env.WA_SERVER_KEY },
+          body: JSON.stringify({ to, pdfUrl: payload.pdfUrl, filename: fileName, caption }),
+          signal: AbortSignal.timeout(25000),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok && d?.success) {
+          return res.status(200).json({ success: true, message: 'WhatsApp envoyé', mode: 'server', messageId: d.messageId || null });
+        }
+        // Numéro sans WhatsApp : inutile d'essayer Meta.
+        if (r.status === 404) return res.status(400).json({ success: false, error: d?.error || "Ce numéro n'a pas WhatsApp." });
+        console.error('WA server failed, fallback Meta:', r.status, d?.error);
+      } catch (e) {
+        console.error('WA server unreachable, fallback Meta:', e?.message);
+      }
+    }
+
     // Le client a-t-il écrit à l'agence dans les dernières 24 h ? (fenêtre de
     // service Meta) → envoi du document GRATUIT, sans modèle payant.
     // Marge de 30 min pour ne pas tomber juste à la fermeture de la fenêtre.

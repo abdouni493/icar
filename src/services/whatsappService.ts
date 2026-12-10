@@ -197,7 +197,7 @@ export class WhatsAppService {
         success: true,
         message: params.templateLang === 'fr' ? 'WhatsApp envoyé automatiquement' : 'تم إرسال واتساب تلقائيًا',
         pdfUrl,
-        free: data?.mode === 'document',
+        free: data?.mode === 'document' || data?.mode === 'server',
       };
     } catch (error: any) {
       console.error('sendViaCloudAPI error:', error);
