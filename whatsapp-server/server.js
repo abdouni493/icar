@@ -4,9 +4,9 @@
 //   POST /send            { to, pdfUrl, filename, caption }  (en-tête x-api-key)
 import http from 'node:http';
 import fs from 'node:fs';
-import baileys from '@whiskeysockets/baileys';
+import * as baileys from 'baileys';
 const { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } = baileys;
-const makeWASocket = baileys.default || baileys.makeWASocket;
+const makeWASocket = baileys.makeWASocket || baileys.default;
 import QRCode from 'qrcode';
 import pino from 'pino';
 import * as remote from './authStore.js';
