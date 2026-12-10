@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Mail, Loader, MessageCircle } from 'lucide-react';
+import { X, Mail, Loader, MessageCircle, Send } from 'lucide-react';
 import { Language, ReservationDetails, WhatsAppSettings } from '../types';
 import { EmailService } from '../services/emailService';
 import { WhatsAppService } from '../services/whatsappService';
@@ -32,6 +32,10 @@ export const SendContractModal: React.FC<SendContractModalProps> = ({
     message: string;
   } | null>(null);
   const [saveEmailToClient, setSaveEmailToClient] = useState(false);
+  // Canal choisi + progression réelle de l'envoi (pour l'animation).
+  const [channel, setChannel] = useState<'email' | 'whatsapp'>(reservation.client.email ? 'email' : 'whatsapp');
+  const [sendStep, setSendStep] = useState(0);
+  const [sendPhase, setSendPhase] = useState<'idle' | 'success'>('idle');
 
   // Load sender email from website contacts on mount
   useEffect(() => {
@@ -107,6 +111,8 @@ export const SendContractModal: React.FC<SendContractModalProps> = ({
     }
 
     try {
+      setSendStep(0);
+      setSendPhase('idle');
       setLoading(true);
       const documentNames = {
         contract: lang === 'fr' ? 'Contrat' : 'العقد',
@@ -125,6 +131,8 @@ export const SendContractModal: React.FC<SendContractModalProps> = ({
 
       // Generate document HTML based on selected document type
       const htmlContent = await EmailService.generateDocumentHTML(reservation, templateLang, documentType);
+      setSendStep(1);
+      setTimeout(() => setSendStep((s) => Math.max(s, 2)), 900);
 
       // Send email via Edge Function with trimmed email
       const result = await EmailService.sendContractEmail({
@@ -153,14 +161,16 @@ export const SendContractModal: React.FC<SendContractModalProps> = ({
         setNotification({
           type: 'success',
           message: lang === 'fr' 
-            ? `${documentNames[documentType]} envoyé avec succès! ✅`
-            : `تم إرسال ${documentNames[documentType]} بنجاح! ✅`,
+            ? `${documentNames[documentType]} envoyé par email`
+            : `تم إرسال ${documentNames[documentType]} بالبريد`,
         });
+        setSendStep(3);
+        setSendPhase('success');
 
         // Close modal after success
         setTimeout(() => {
           onClose();
-        }, 1500);
+        }, 1800);
       } else {
         setNotification({
           type: 'error',
@@ -194,6 +204,8 @@ export const SendContractModal: React.FC<SendContractModalProps> = ({
 
 
     try {
+      setSendStep(0);
+      setSendPhase('idle');
       setWhatsappLoading(true);
       const documentNames = {
         contract: lang === 'fr' ? 'Contrat' : 'العقد',
@@ -213,6 +225,8 @@ export const SendContractModal: React.FC<SendContractModalProps> = ({
       });
 
       const htmlContent = await EmailService.generateDocumentHTML(reservation, templateLang, documentType);
+      setSendStep(1);
+      setTimeout(() => setSendStep((s) => Math.max(s, 2)), 1200);
 
       // Enregistre le numéro sur la fiche client si modifié.
       const persistPhone = async () => {
@@ -241,9 +255,11 @@ export const SendContractModal: React.FC<SendContractModalProps> = ({
           setNotification({
             type: 'success',
             message: lang === 'fr'
-              ? `${documentNames[documentType]} envoyé sur WhatsApp ✅${result.free ? ' (gratuit)' : ''}`
-              : `تم إرسال ${documentNames[documentType]} على واتساب ✅${result.free ? ' (مجاني)' : ''}`,
+              ? `${documentNames[documentType]} envoyé sur WhatsApp`
+              : `تم إرسال ${documentNames[documentType]} على واتساب`,
           });
+          setSendStep(3);
+          setSendPhase('success');
           setTimeout(() => onClose(), 1800);
         } else {
           setNotification({
@@ -265,10 +281,26 @@ export const SendContractModal: React.FC<SendContractModalProps> = ({
     }
   };
 
-  const bgNotificationColor =
-    notification?.type === 'success' ? 'bg-green-50 border-green-200 text-green-800' :
-    notification?.type === 'error' ? 'bg-red-50 border-red-200 text-red-800' :
-    'bg-blue-50 border-blue-200 text-blue-800';
+  const channelColor = channel === 'email'
+    ? { solid: 'bg-indigo-600 hover:bg-indigo-700', ring: 'focus:ring-indigo-500/30 focus:border-indigo-500', soft: 'bg-indigo-50 text-indigo-700', text: 'text-indigo-600' }
+    : { solid: 'bg-emerald-600 hover:bg-emerald-700', ring: 'focus:ring-emerald-500/30 focus:border-emerald-500', soft: 'bg-emerald-50 text-emerald-700', text: 'text-emerald-600' };
+
+  const busy = loading || whatsappLoading;
+  const steps = channel === 'email'
+    ? [
+        lang === 'fr' ? 'Préparation du document' : 'تحضير المستند',
+        lang === 'fr' ? 'Génération du PDF' : 'إنشاء ملف PDF',
+        lang === 'fr' ? 'Envoi de l\'email' : 'إرسال البريد',
+      ]
+    : [
+        lang === 'fr' ? 'Préparation du document' : 'تحضير المستند',
+        lang === 'fr' ? 'Génération du PDF' : 'إنشاء ملف PDF',
+        lang === 'fr' ? 'Envoi sur WhatsApp' : 'الإرسال على واتساب',
+      ];
+
+  const initials = `${reservation.client.firstName?.[0] || ''}${reservation.client.lastName?.[0] || ''}`.toUpperCase() || '?';
+  const canSend = channel === 'email' ? !!clientEmail && !!senderEmail : !!clientPhone;
+  const inputBase = `w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-4 transition-all disabled:bg-slate-50 ${channelColor.ring}`;
 
   return (
     <AnimatePresence>
@@ -277,211 +309,218 @@ export const SendContractModal: React.FC<SendContractModalProps> = ({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 backdrop-blur-sm z-40"
-        onClick={onClose}
+        transition={{ duration: 0.25 }}
+        className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-40"
+        onClick={() => !busy && onClose()}
       />
       <motion.div
         key="modal"
-        initial={{ opacity: 0, scale: 0.95, y: 20 }}
+        initial={{ opacity: 0, scale: 0.96, y: 24 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 20 }}
-        className="fixed inset-0 z-50 flex items-start justify-center p-4 overflow-y-auto sm:py-8"
+        exit={{ opacity: 0, scale: 0.96, y: 24 }}
+        transition={{ type: 'spring', stiffness: 260, damping: 26 }}
+        className="fixed inset-0 z-50 flex items-start justify-center p-4 overflow-y-auto sm:py-8 pointer-events-none"
+        dir={lang === 'ar' ? 'rtl' : 'ltr'}
       >
-        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border border-saas-border flex flex-col max-h-[calc(100vh-4rem)]">
+        <div className="relative bg-white rounded-3xl shadow-2xl shadow-slate-900/20 w-full max-w-lg overflow-hidden flex flex-col max-h-[calc(100vh-4rem)] pointer-events-auto">
           {/* Header */}
-          <div className="bg-linear-to-r from-blue-600 via-purple-600 to-pink-600 text-white p-8 flex items-center justify-between border-b border-white/10">
-            <div>
-              <h2 className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3">
-                📧 {lang === 'fr' ? 'Envoyer un Document' : 'إرسال مستند'}
-              </h2>
-              <p className="text-white/70 text-[10px] font-bold uppercase tracking-widest mt-1">
-                {lang === 'fr' ? 'Envoi par email ou WhatsApp au client' : 'إرسال بالبريد أو واتساب للعميل'}
-              </p>
+          <div className="relative px-6 pt-6 pb-5 bg-linear-to-br from-slate-900 via-slate-800 to-indigo-900 text-white">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-12 h-12 shrink-0 rounded-2xl bg-white/10 ring-1 ring-white/20 flex items-center justify-center font-black text-lg">
+                  {initials}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-indigo-200">
+                    {lang === 'fr' ? 'Envoyer un document' : 'إرسال مستند'}
+                  </p>
+                  <h2 className="text-lg font-bold truncate">
+                    {reservation.client.firstName} {reservation.client.lastName}
+                  </h2>
+                  <p className="text-xs text-slate-300 truncate">
+                    {lang === 'fr' ? 'Réservation' : 'الحجز'} #{String(reservation.id).slice(0, 8)}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={onClose}
+                className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-40"
+                disabled={busy}
+                aria-label={lang === 'fr' ? 'Fermer' : 'إغلاق'}
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
-            <button
-              onClick={onClose}
-              className="p-2.5 hover:bg-white/20 rounded-lg transition-colors"
-              disabled={loading}
-            >
-              <X className="w-6 h-6" />
-            </button>
+
+            {/* Channel switch */}
+            <div className="mt-5 grid grid-cols-2 p-1 rounded-2xl bg-white/10 ring-1 ring-white/10">
+              {(['email', 'whatsapp'] as const).map((c) => (
+                <button
+                  key={c}
+                  onClick={() => setChannel(c)}
+                  disabled={busy}
+                  className="relative py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+                >
+                  {channel === c && (
+                    <motion.span
+                      layoutId="channel-pill"
+                      className="absolute inset-0 rounded-xl bg-white shadow"
+                      transition={{ type: 'spring', stiffness: 400, damping: 32 }}
+                    />
+                  )}
+                  <span className={`relative flex items-center gap-2 ${channel === c ? (c === 'email' ? 'text-indigo-700' : 'text-emerald-700') : 'text-white/80'}`}>
+                    {c === 'email' ? <Mail className="w-4 h-4" /> : <MessageCircle className="w-4 h-4" />}
+                    {c === 'email' ? 'Email' : 'WhatsApp'}
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Content */}
-          <div className="p-8 space-y-6 overflow-y-auto custom-scrollbar bg-white">
-            {/* Client Info */}
-            <div className="space-y-3">
-              <h3 className="font-bold text-saas-text-main">
-                👤 {lang === 'fr' ? 'Client' : 'العميل'}
+          <div className="p-6 space-y-6 overflow-y-auto custom-scrollbar">
+            {/* 1. Document */}
+            <section className="space-y-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-2">
+                <span className="w-5 h-5 rounded-full bg-slate-900 text-white text-[10px] flex items-center justify-center">1</span>
+                {lang === 'fr' ? 'Document' : 'المستند'}
               </h3>
-              <div className="bg-slate-50 p-4 rounded-lg border border-slate-200">
-                <p className="font-bold text-saas-text-main">
-                  {reservation.client.firstName} {reservation.client.lastName}
-                </p>
-                <p className="text-sm text-saas-text-muted">
-                  {lang === 'fr' ? 'Réservation #' : 'الحجز #'}{reservation.id}
-                </p>
-              </div>
-            </div>
-
-            {/* Email Input */}
-            <div className="space-y-2">
-              <label className="block font-bold text-saas-text-main">
-                📧 {lang === 'fr' ? 'Email du Client' : 'بريد العميل'}
-              </label>
-              <input
-                type="email"
-                value={clientEmail}
-                onChange={(e) => setClientEmail(e.target.value)}
-                placeholder="client@example.com"
-                disabled={loading}
-                className="w-full px-4 py-3 border-2 border-slate-200 rounded-lg focus:border-blue-500 focus:outline-none transition-colors disabled:bg-slate-100"
-              />
-            </div>
-
-            {/* WhatsApp Number Input */}
-            <div className="space-y-2">
-              <label className="block font-bold text-saas-text-main">
-                💬 {lang === 'fr' ? 'Numéro WhatsApp du Client' : 'رقم واتساب العميل'}
-              </label>
-              <div className="flex gap-2">
-                <div className="flex items-center gap-1 px-3 py-3 border-2 border-slate-200 rounded-lg bg-slate-50">
-                  <span className="text-saas-text-muted font-bold">+</span>
-                  <input
-                    type="text"
-                    value={countryCode}
-                    onChange={(e) => setCountryCode(e.target.value.replace(/\D/g, ''))}
-                    disabled={loading || whatsappLoading}
-                    className="w-14 bg-transparent focus:outline-none font-mono text-sm disabled:opacity-50"
-                    placeholder="213"
-                    dir="ltr"
-                  />
-                </div>
-                <input
-                  type="tel"
-                  value={clientPhone}
-                  onChange={(e) => setClientPhone(e.target.value)}
-                  placeholder="0661 23 45 67"
-                  disabled={loading || whatsappLoading}
-                  dir="ltr"
-                  className="flex-1 px-4 py-3 border-2 border-slate-200 rounded-lg focus:border-green-500 focus:outline-none transition-colors disabled:bg-slate-100"
-                />
-              </div>
-              <p className="text-[11px] text-saas-text-muted">
-                {lang === 'fr'
-                  ? '⚡ Le PDF est envoyé automatiquement sur WhatsApp (serveur de l\'agence).'
-                  : '⚡ يُرسل ملف PDF تلقائيًا على واتساب (خادم الوكالة).'}
-              </p>
-            </div>
-
-            {/* Template Language Selection */}
-            <div className="space-y-2">
-              <label className="block font-bold text-saas-text-main">
-                🌐 {lang === 'fr' ? 'Langue du Document' : 'لغة المستند'}
-              </label>
-              <div className="flex gap-3">
-                <button
-                  onClick={() => setTemplateLang('fr')}
-                  disabled={loading}
-                  className={`flex-1 py-3 px-4 rounded-lg font-bold transition-all ${
-                    templateLang === 'fr'
-                      ? 'bg-blue-600 text-white shadow-lg'
-                      : 'bg-slate-100 text-saas-text-main hover:bg-slate-200'
-                  } disabled:opacity-50`}
-                >
-                  🇫🇷 Français
-                </button>
-                <button
-                  onClick={() => setTemplateLang('ar')}
-                  disabled={loading}
-                  className={`flex-1 py-3 px-4 rounded-lg font-bold transition-all ${
-                    templateLang === 'ar'
-                      ? 'bg-blue-600 text-white shadow-lg'
-                      : 'bg-slate-100 text-saas-text-main hover:bg-slate-200'
-                  } disabled:opacity-50`}
-                >
-                  🇸🇦 العربية
-                </button>
-              </div>
-            </div>
-
-            {/* Document Type Selection */}
-            <div className="space-y-2">
-              <label className="block font-bold text-saas-text-main">
-                📄 {lang === 'fr' ? 'Type de Document' : 'نوع المستند'}
-              </label>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
                 {[
                   { id: 'contract', label: lang === 'fr' ? 'Contrat' : 'عقد', icon: '📄' },
-                  { id: 'devis', label: lang === 'fr' ? 'Devis' : 'عرض أسعار', icon: '📋' },
+                  { id: 'facture', label: lang === 'fr' ? 'Facture' : 'فاتورة', icon: '🧾' },
                   { id: 'recu', label: lang === 'fr' ? 'Reçu' : 'إيصال', icon: '💳' },
+                  { id: 'devis', label: lang === 'fr' ? 'Devis' : 'عرض أسعار', icon: '📋' },
+                  { id: 'reservation', label: lang === 'fr' ? 'Réservation' : 'الحجز', icon: '📅' },
                   { id: 'engagement', label: lang === 'fr' ? 'Engagement' : 'التزام', icon: '🤝' },
-                  { id: 'facture', label: lang === 'fr' ? 'Facture' : 'الفاتورة', icon: '🧾' },
                   { id: 'inspection', label: lang === 'fr' ? 'Inspection' : 'فحص', icon: '🔍' },
-                  { id: 'reservation', label: lang === 'fr' ? 'Réservation' : 'الحجز', icon: '📅' }
-                ].map((doc) => (
+                ].map((doc) => {
+                  const active = documentType === doc.id;
+                  return (
+                    <motion.button
+                      key={doc.id}
+                      whileTap={{ scale: 0.96 }}
+                      onClick={() => setDocumentType(doc.id as typeof documentType)}
+                      disabled={busy}
+                      className={`relative flex flex-col items-center gap-1 py-3 px-2 rounded-2xl border text-xs font-semibold transition-all disabled:opacity-50 ${
+                        active
+                          ? `border-transparent ring-2 ${channel === 'email' ? 'ring-indigo-500 bg-indigo-50 text-indigo-800' : 'ring-emerald-500 bg-emerald-50 text-emerald-800'}`
+                          : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'
+                      }`}
+                    >
+                      <span className="text-xl leading-none">{doc.icon}</span>
+                      {doc.label}
+                    </motion.button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* 2. Langue */}
+            <section className="space-y-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-2">
+                <span className="w-5 h-5 rounded-full bg-slate-900 text-white text-[10px] flex items-center justify-center">2</span>
+                {lang === 'fr' ? 'Langue du document' : 'لغة المستند'}
+              </h3>
+              <div className="grid grid-cols-2 p-1 rounded-2xl bg-slate-100">
+                {([['fr', '🇫🇷 Français'], ['ar', '🇩🇿 العربية']] as const).map(([code, label]) => (
                   <button
-                    key={doc.id}
-                    onClick={() => setDocumentType(doc.id as typeof documentType)}
-                    disabled={loading}
-                    className={`py-3 px-3 rounded-lg font-bold text-sm transition-all ${
-                      documentType === doc.id
-                        ? 'bg-gradient-to-r from-blue-600 to-purple-600 text-white shadow-lg'
-                        : 'bg-slate-100 text-saas-text-main hover:bg-slate-200'
-                    } disabled:opacity-50`}
+                    key={code}
+                    onClick={() => setTemplateLang(code)}
+                    disabled={busy}
+                    className="relative py-2.5 rounded-xl text-sm font-bold disabled:opacity-60"
                   >
-                    {doc.icon} {doc.label}
+                    {templateLang === code && (
+                      <motion.span layoutId="lang-pill" className="absolute inset-0 rounded-xl bg-white shadow-sm" transition={{ type: 'spring', stiffness: 400, damping: 32 }} />
+                    )}
+                    <span className={`relative ${templateLang === code ? 'text-slate-900' : 'text-slate-500'}`}>{label}</span>
                   </button>
                 ))}
               </div>
-            </div>
+            </section>
 
-            {/* Sender Email Display */}
-            <div className="space-y-2">
-              <label className="block font-bold text-saas-text-main">
-                {lang === 'fr' ? 'De (Email de contact):' : 'من (بريد الاتصال):'}
-              </label>
-              <div className="bg-slate-50 p-4 rounded-lg border border-slate-200">
-                {loadingSender ? (
-                  <div className="flex items-center gap-2">
-                    <Loader className="w-4 h-4 animate-spin" />
-                    <span className="text-sm text-saas-text-muted">
-                      {lang === 'fr' ? 'Chargement...' : 'جاري التحميل...'}
-                    </span>
-                  </div>
+            {/* 3. Destinataire */}
+            <section className="space-y-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-2">
+                <span className="w-5 h-5 rounded-full bg-slate-900 text-white text-[10px] flex items-center justify-center">3</span>
+                {lang === 'fr' ? 'Destinataire' : 'المستلم'}
+              </h3>
+              <AnimatePresence mode="wait" initial={false}>
+                {channel === 'email' ? (
+                  <motion.div key="email" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }} transition={{ duration: 0.2 }} className="space-y-3">
+                    <div className="relative">
+                      <Mail className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-4" />
+                      <input
+                        type="email"
+                        value={clientEmail}
+                        onChange={(e) => setClientEmail(e.target.value)}
+                        placeholder="client@example.com"
+                        disabled={busy}
+                        dir="ltr"
+                        className={`${inputBase} ps-11`}
+                      />
+                    </div>
+                    {clientEmail && clientEmail !== reservation.client.email && (
+                      <label className="flex items-center gap-3 cursor-pointer text-sm text-slate-600">
+                        <input
+                          type="checkbox"
+                          checked={saveEmailToClient}
+                          onChange={(e) => setSaveEmailToClient(e.target.checked)}
+                          disabled={busy}
+                          className="w-4 h-4 rounded accent-indigo-600"
+                        />
+                        {lang === 'fr' ? 'Enregistrer cet email sur la fiche client' : 'احفظ هذا البريد في ملف العميل'}
+                      </label>
+                    )}
+                    <p className="text-xs text-slate-500 flex items-center gap-2">
+                      {loadingSender ? <Loader className="w-3 h-3 animate-spin" /> : <span>↗</span>}
+                      {lang === 'fr' ? 'Envoyé depuis' : 'يُرسل من'}{' '}
+                      <span className="font-mono text-slate-700 break-all">{loadingSender ? '…' : senderEmail || 'N/A'}</span>
+                    </p>
+                  </motion.div>
                 ) : (
-                  <p className="font-mono text-sm text-saas-text-main break-all">{senderEmail || 'N/A'}</p>
+                  <motion.div key="wa" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }} transition={{ duration: 0.2 }} className="space-y-3">
+                    <div className="flex gap-2" dir="ltr">
+                      <div className={`flex items-center gap-1 px-3 rounded-xl border border-slate-200 bg-slate-50 focus-within:ring-4 ${channelColor.ring}`}>
+                        <span className="text-slate-400 font-bold">+</span>
+                        <input
+                          type="text"
+                          value={countryCode}
+                          onChange={(e) => setCountryCode(e.target.value.replace(/\D/g, ''))}
+                          disabled={busy}
+                          className="w-12 bg-transparent focus:outline-none font-mono text-sm text-slate-700"
+                          placeholder="213"
+                        />
+                      </div>
+                      <input
+                        type="tel"
+                        value={clientPhone}
+                        onChange={(e) => setClientPhone(e.target.value)}
+                        placeholder="0661 23 45 67"
+                        disabled={busy}
+                        className={`${inputBase} flex-1`}
+                      />
+                    </div>
+                    <p className="text-xs text-slate-500">
+                      {lang === 'fr'
+                        ? 'Le PDF est envoyé directement sur le WhatsApp du client.'
+                        : 'يُرسل ملف PDF مباشرة إلى واتساب العميل.'}
+                    </p>
+                  </motion.div>
                 )}
-              </div>
-            </div>
+              </AnimatePresence>
+            </section>
 
-            {/* Save Email Checkbox */}
-            {clientEmail && clientEmail !== reservation.client.email && (
-              <label className="flex items-center gap-3 cursor-pointer p-3 bg-blue-50 rounded-lg border border-blue-200">
-                <input
-                  type="checkbox"
-                  checked={saveEmailToClient}
-                  onChange={(e) => setSaveEmailToClient(e.target.checked)}
-                  disabled={loading}
-                  className="w-5 h-5 text-blue-600 rounded focus:ring-blue-500"
-                />
-                <span className="text-sm font-bold text-saas-text-main">
-                  {lang === 'fr' 
-                    ? 'Enregistrer cet email pour le client'
-                    : 'احفظ هذا البريد للعميل'}
-                </span>
-              </label>
-            )}
-
-            {/* Notification */}
+            {/* Error / info */}
             <AnimatePresence>
-              {notification && (
+              {notification && notification.type === 'error' && (
                 <motion.div
                   key="notification"
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -10 }}
-                  className={`p-4 rounded-lg border-2 text-sm font-bold ${bgNotificationColor}`}
+                  initial={{ opacity: 0, y: -6, height: 0 }}
+                  animate={{ opacity: 1, y: 0, height: 'auto', x: [0, -6, 6, -4, 4, 0] }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.35 }}
+                  className="px-4 py-3 rounded-xl bg-red-50 text-red-700 text-sm font-medium ring-1 ring-red-200"
                 >
                   {notification.message}
                 </motion.div>
@@ -489,52 +528,103 @@ export const SendContractModal: React.FC<SendContractModalProps> = ({
             </AnimatePresence>
           </div>
 
-          {/* Footer Buttons */}
-          <div className="bg-saas-bg p-8 border-t border-saas-border flex flex-col gap-3">
-            <div className="flex gap-3">
-              <button
-                onClick={handleSendEmail}
-                disabled={loading || whatsappLoading || !clientEmail || !senderEmail}
-                className="flex-1 py-3 px-4 rounded-lg font-bold bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white transition-all disabled:opacity-50 flex items-center justify-center gap-2"
-              >
-                {loading ? (
-                  <>
-                    <Loader className="w-4 h-4 animate-spin" />
-                    {lang === 'fr' ? 'Envoi...' : 'جاري الإرسال...'}
-                  </>
-                ) : (
-                  <>
-                    <Mail className="w-4 h-4" />
-                    {lang === 'fr' ? 'Email' : 'بريد'}
-                  </>
-                )}
-              </button>
-              <button
-                onClick={handleSendWhatsApp}
-                disabled={loading || whatsappLoading || !clientPhone}
-                className="flex-1 py-3 px-4 rounded-lg font-bold bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white transition-all disabled:opacity-50 flex items-center justify-center gap-2"
-              >
-                {whatsappLoading ? (
-                  <>
-                    <Loader className="w-4 h-4 animate-spin" />
-                    {lang === 'fr' ? 'Préparation...' : 'جاري التحضير...'}
-                  </>
-                ) : (
-                  <>
-                    <MessageCircle className="w-4 h-4" />
-                    {lang === 'fr' ? 'WhatsApp' : 'واتساب'}
-                  </>
-                )}
-              </button>
-            </div>
+          {/* Footer */}
+          <div className="p-5 border-t border-slate-100 bg-slate-50/70 flex gap-3">
             <button
               onClick={onClose}
-              disabled={loading || whatsappLoading}
-              className="w-full py-3 px-4 rounded-lg font-bold bg-saas-bg hover:bg-saas-secondary-start/10 text-saas-text-muted border border-saas-border hover:border-saas-secondary-start/20 transition-all disabled:opacity-50"
+              disabled={busy}
+              className="px-5 py-3 rounded-xl font-semibold text-slate-600 hover:bg-slate-200/60 transition-colors disabled:opacity-50"
             >
               {lang === 'fr' ? 'Annuler' : 'إلغاء'}
             </button>
+            <motion.button
+              whileHover={{ y: -1 }}
+              whileTap={{ scale: 0.98 }}
+              onClick={channel === 'email' ? handleSendEmail : handleSendWhatsApp}
+              disabled={busy || !canSend}
+              className={`flex-1 py-3 px-4 rounded-xl font-bold text-white shadow-lg transition-colors disabled:opacity-50 disabled:shadow-none flex items-center justify-center gap-2 ${channelColor.solid} ${channel === 'email' ? 'shadow-indigo-600/25' : 'shadow-emerald-600/25'}`}
+            >
+              <Send className="w-4 h-4" />
+              {channel === 'email'
+                ? (lang === 'fr' ? 'Envoyer par email' : 'إرسال بالبريد')
+                : (lang === 'fr' ? 'Envoyer sur WhatsApp' : 'إرسال على واتساب')}
+            </motion.button>
           </div>
+
+          {/* Sending / success overlay */}
+          <AnimatePresence>
+            {(busy || sendPhase === 'success') && (
+              <motion.div
+                key="overlay"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.25 }}
+                className="absolute inset-0 z-10 bg-white/95 backdrop-blur-sm flex flex-col items-center justify-center p-8 text-center"
+              >
+                {sendPhase === 'success' ? (
+                  <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 18 }} className="flex flex-col items-center">
+                    <div className={`w-20 h-20 rounded-full flex items-center justify-center ${channel === 'email' ? 'bg-indigo-600' : 'bg-emerald-500'} shadow-xl`}>
+                      <svg viewBox="0 0 24 24" className="w-10 h-10 text-white" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+                        <motion.path d="M5 12.5l4.5 4.5L19 7.5" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ delay: 0.15, duration: 0.45, ease: 'easeOut' }} />
+                      </svg>
+                    </div>
+                    <p className="mt-5 text-lg font-bold text-slate-900">{notification?.message}</p>
+                    <p className="mt-1 text-sm text-slate-500">
+                      {channel === 'email' ? clientEmail : `+${WhatsAppService.normalizePhone(clientPhone, countryCode)}`}
+                    </p>
+                  </motion.div>
+                ) : (
+                  <div className="w-full max-w-xs">
+                    <div className="relative w-20 h-20 mx-auto mb-6">
+                      <motion.span
+                        className={`absolute inset-0 rounded-full ${channel === 'email' ? 'bg-indigo-500/20' : 'bg-emerald-500/20'}`}
+                        animate={{ scale: [1, 1.5], opacity: [0.6, 0] }}
+                        transition={{ duration: 1.4, repeat: Infinity, ease: 'easeOut' }}
+                      />
+                      <div className={`absolute inset-0 rounded-full flex items-center justify-center ${channel === 'email' ? 'bg-indigo-600' : 'bg-emerald-500'}`}>
+                        <motion.div animate={{ x: [0, 3, 0], y: [0, -3, 0] }} transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut' }}>
+                          {channel === 'email' ? <Mail className="w-8 h-8 text-white" /> : <MessageCircle className="w-8 h-8 text-white" />}
+                        </motion.div>
+                      </div>
+                    </div>
+                    <ul className="space-y-3 text-start">
+                      {steps.map((label, i) => {
+                        const done = i < sendStep;
+                        const current = i === sendStep;
+                        return (
+                          <motion.li
+                            key={label}
+                            initial={{ opacity: 0, y: 6 }}
+                            animate={{ opacity: done || current ? 1 : 0.45, y: 0 }}
+                            transition={{ delay: i * 0.08 }}
+                            className="flex items-center gap-3 text-sm"
+                          >
+                            <span className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-colors duration-300 ${done ? (channel === 'email' ? 'bg-indigo-600' : 'bg-emerald-500') : current ? 'bg-slate-900' : 'bg-slate-200'}`}>
+                              {done ? (
+                                <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                              ) : current ? (
+                                <Loader className="w-3.5 h-3.5 text-white animate-spin" />
+                              ) : null}
+                            </span>
+                            <span className={done || current ? 'font-semibold text-slate-800' : 'text-slate-500'}>{label}</span>
+                          </motion.li>
+                        );
+                      })}
+                    </ul>
+                    <div className="mt-6 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                      <motion.div
+                        className={`h-full rounded-full ${channel === 'email' ? 'bg-indigo-600' : 'bg-emerald-500'}`}
+                        initial={{ width: '5%' }}
+                        animate={{ width: `${Math.min(95, ((sendStep + 0.6) / steps.length) * 100)}%` }}
+                        transition={{ duration: 0.6, ease: 'easeOut' }}
+                      />
+                    </div>
+                  </div>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </motion.div>
     </AnimatePresence>

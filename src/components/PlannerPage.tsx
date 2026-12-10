@@ -1353,7 +1353,7 @@ export const PlannerPage: React.FC<PlannerPageProps> = ({ lang, isAuthLoading = 
                             }}
                             className="w-full text-left px-4 py-3 hover:bg-green-50 text-saas-text-main font-bold flex items-center gap-2 transition-colors"
                           >
-                            📧 {lang === 'fr' ? 'Envoyer par Email' : 'إرسال بالبريد الإلكتروني'}
+                            📨 {lang === 'fr' ? 'Email ou WhatsApp' : 'بريد أو واتساب'}
                           </button>
                         </motion.div>
                       )}
