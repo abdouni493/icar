@@ -198,7 +198,7 @@ export const PlannerPage: React.FC<PlannerPageProps> = ({ lang, isAuthLoading = 
       reservations.length > 0
     ) {
       const selectedRes = reservations.find(r => r.id === state.selectedReservationId);
-      if (selectedRes) {
+      if (selectedRes && selectedRes.car && selectedRes.client) {
         setSelectedReservation(selectedRes);
         setCurrentView('details');
         // Clear the location state to prevent re-navigation on refresh

@@ -27,6 +27,19 @@ export const getReservationAlert = (
   // départ imminent…) tant que l'agence ne les a pas acceptées.
   if (reservation.status === 'website_reservation') return null;
 
+  // Réservations orphelines (véhicule ou client supprimé, dates manquantes) :
+  // elles ne sont visibles nulle part ailleurs et ouvrir leur détail plantait
+  // (« Cannot read properties of null (reading 'images') »). Aucune alerte.
+  if (
+    !reservation ||
+    !reservation.car ||
+    !reservation.client ||
+    !reservation.step1?.departureDate ||
+    !reservation.step1?.returnDate
+  ) {
+    return null;
+  }
+
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
